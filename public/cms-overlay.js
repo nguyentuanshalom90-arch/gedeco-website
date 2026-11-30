@@ -406,8 +406,13 @@
     cleanup();
     injectStyles();
 
-    var main = document.querySelector('main') || document.body;
-    var allEls = Array.from(main.querySelectorAll('*'));
+    // The redesigned product/news shells render their inner hero outside the
+    // semantic <main> element. Restricting the scan to <main> therefore made
+    // hero text look visible but silently non-editable in the CMS preview.
+    // Scan the complete rendered document so every explicitly bound
+    // data-cms-key is eligible for annotation, while still only touching
+    // rows returned by the CMS API.
+    var allEls = Array.from(document.body.querySelectorAll('*'));
 
     // 1. Setup Hero Banners (background images)
     setupHeroBanners(rows);
