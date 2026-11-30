@@ -296,6 +296,10 @@
 
   function markTextEl(el, row) {
     if (!el || el.getAttribute('data-cms-id')) return;
+    // An explicit frontend binding always owns its element, regardless of
+    // the order in which legacy rows arrive from the database.
+    var explicitKey = el.getAttribute('data-cms-key');
+    if (explicitKey && explicitKey !== row.sectionKey + '.' + row.fieldKey) return;
     var locked = isLocked(row);
     el.setAttribute('data-cms-id', row.id);
     el.setAttribute('title', row.label || (row.sectionKey + '.' + row.fieldKey));
@@ -335,6 +339,8 @@
   /* ── Mark Image Element ────────────────────────────────────── */
   function markImgEl(img, row) {
     if (!img || img.getAttribute('data-cms-id')) return;
+    var explicitKey = img.getAttribute('data-cms-key');
+    if (explicitKey && explicitKey !== row.sectionKey + '.' + row.fieldKey) return;
     var locked = isLocked(row);
     img.setAttribute('data-cms-id', row.id);
     img.setAttribute('title', row.label || (row.sectionKey + '.' + row.fieldKey));
