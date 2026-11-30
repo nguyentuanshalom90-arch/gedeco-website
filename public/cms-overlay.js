@@ -234,6 +234,15 @@
   }
 
   /* ── Mark Text Element ─────────────────────────────────────── */
+  function getEditableText(el) {
+    if (!el) return '';
+    var clone = el.cloneNode(true);
+    clone.querySelectorAll('.required-mark,[aria-hidden="true"]').forEach(function (node) {
+      node.remove();
+    });
+    return (clone.innerText || clone.textContent || '').trim();
+  }
+
   function markTextEl(el, row) {
     if (!el || el.getAttribute('data-cms-id')) return;
     var locked = isLocked(row);
@@ -246,12 +255,12 @@
       el.setAttribute('spellcheck', 'false');
     }
     byId[row.id] = row;
-    var item = { el: el, row: row, origValue: el.innerText, isImg: false };
+    var item = { el: el, row: row, origValue: getEditableText(el), isImg: false };
     annotated.push(item);
 
     // On input: capture value in DB format
     el.addEventListener('input', function () {
-      var currentVal = el.innerText.trim();
+      var currentVal = getEditableText(el);
       el.classList.add('cms-dirty');
       pendingChanges[row.id] = { id: row.id, value: currentVal };
       updateToolbar();
