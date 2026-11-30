@@ -879,6 +879,7 @@ export function NewsCard({
   href = "/tin-tuc",
   excerpt = "",
   readLabel = "Đọc thêm",
+  readLabelCmsKey,
   imageAlt,
   imageCaption = "",
 }: {
@@ -886,6 +887,7 @@ export function NewsCard({
   href?: string;
   excerpt?: string;
   readLabel?: string;
+  readLabelCmsKey?: string;
   imageAlt?: string;
   imageCaption?: string;
 }) {
@@ -902,7 +904,7 @@ export function NewsCard({
       </small>
       <h3>{title}</h3>
       {excerpt && <p>{excerpt}</p>}
-      <a href={href}>
+      <a href={href} data-cms-key={readLabelCmsKey}>
         {readLabel} <Icon name="arrow" />
       </a>
     </article>

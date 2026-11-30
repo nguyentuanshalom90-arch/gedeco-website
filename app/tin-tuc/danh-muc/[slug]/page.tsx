@@ -150,6 +150,7 @@ export default async function NewsCategoryPage({
                   imageAlt={article.imageAlt || article.title}
                   imageCaption={article.imageCaption || ""}
                   readLabel={text("list.readLabel", "Đọc thêm")}
+                  readLabelCmsKey="list.readLabel"
                 />
               ))
             ) : (

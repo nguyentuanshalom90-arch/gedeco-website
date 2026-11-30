@@ -12,7 +12,6 @@ export const contentPages = [
 
 export const dynamicSeed = [
   ["home", "hero", "title", "Tiêu đề hero", "Kết nối nguồn lực\nMở rộng giá trị", "H2", 1],
-  ["home", "hero", "welcome", "Thông điệp chào mừng giữa banner", "CHÀO MỪNG BẠN ĐẾN VỚI CÔNG TY CỔ PHẦN GEDECO", "H1", 1.5],
   ["home", "hero", "marqueeText", "Dòng chữ chạy dưới banner", "CHÀO MỪNG BẠN ĐẾN VỚI CÔNG TY CỔ PHẦN GEDECO! WELCOME TO GEDECO CORPORATION", "", 1.6],
   ["home", "hero", "copy", "Mô tả hero", "GEDECO phát triển nguồn hàng Việt Nam và kết nối sản phẩm chất lượng với khách hàng, đối tác trong nước và quốc tế.", "", 2],
   ["home", "hero", "banner1", "Banner hero 1", "", "", 3, "IMAGE", "/assets/banner-1.optimized.webp", "Hoạt động thương mại toàn cầu của GEDECO", ""],
