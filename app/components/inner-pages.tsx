@@ -703,6 +703,10 @@ export function InnerHero({
   image = "/assets/banner-1.optimized.webp",
   imageAlt,
   imageCaption,
+  eyebrowCmsKey,
+  titleCmsKey,
+  subtitleCmsKey,
+  imageCmsKey,
 }: {
   eyebrow?: string;
   title?: string;
@@ -710,6 +714,10 @@ export function InnerHero({
   image?: string;
   imageAlt?: string;
   imageCaption?: string;
+  eyebrowCmsKey?: string;
+  titleCmsKey?: string;
+  subtitleCmsKey?: string;
+  imageCmsKey?: string;
 }) {
   return (
     <section
@@ -719,14 +727,14 @@ export function InnerHero({
       }}
     >
       {imageAlt ? (
-        <span className="sr-only" role="img" aria-label={imageAlt} />
+        <span className="sr-only" role="img" aria-label={imageAlt} data-cms-key={imageCmsKey} />
       ) : null}
       {imageCaption ? <span className="sr-only">{imageCaption}</span> : null}
       <div className="inner-hero-foot-overlay">
         <div className="container">
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          {title ? <h1>{title}</h1> : null}
-          {subtitle ? <p className="inner-hero-subtitle">{subtitle}</p> : null}
+          {eyebrow ? <p className="eyebrow" data-cms-key={eyebrowCmsKey}>{eyebrow}</p> : null}
+          {title ? <h1 data-cms-key={titleCmsKey}>{title}</h1> : null}
+          {subtitle ? <p className="inner-hero-subtitle" data-cms-key={subtitleCmsKey}>{subtitle}</p> : null}
         </div>
       </div>
     </section>
@@ -775,6 +783,12 @@ export function CTA({
   imageCaption,
   primaryLabel,
   secondaryLabel,
+  eyebrowCmsKey,
+  titleCmsKey,
+  bodyCmsKey,
+  primaryLabelCmsKey,
+  secondaryLabelCmsKey,
+  imageCmsKey,
 }: {
   title?: string;
   text?: string;
@@ -785,6 +799,12 @@ export function CTA({
   imageCaption?: string;
   primaryLabel?: string;
   secondaryLabel?: string;
+  eyebrowCmsKey?: string;
+  titleCmsKey?: string;
+  bodyCmsKey?: string;
+  primaryLabelCmsKey?: string;
+  secondaryLabelCmsKey?: string;
+  imageCmsKey?: string;
 }) {
   const english = language === "en";
   const [secondaryHref, setSecondaryHref] = useState("mailto:info@gedeco.vn");
@@ -822,18 +842,19 @@ export function CTA({
       }
     >
       {imageAlt ? (
-        <span className="sr-only" role="img" aria-label={imageAlt} />
+        <span className="sr-only" role="img" aria-label={imageAlt} data-cms-key={imageCmsKey} />
       ) : null}
       {imageCaption ? <span className="sr-only">{imageCaption}</span> : null}
       <div className="container">
-        <p className="eyebrow">
+        <p className="eyebrow" data-cms-key={eyebrowCmsKey}>
           {eyebrow || (english ? "CONTACT GEDECO" : "LIÊN HỆ VỚI GEDECO")}
         </p>
-        <h2>{title}</h2>
-        <p>{body}</p>
+        <h2 data-cms-key={titleCmsKey}>{title}</h2>
+        <p data-cms-key={bodyCmsKey}>{body}</p>
         <div className="hero-actions">
           <a
             className="button button-gold"
+            data-cms-key={primaryLabelCmsKey}
             href={english ? "/en/contact" : "/lien-he"}
           >
             {primaryLabel || (english ? "Contact us" : "Liên hệ ngay")}{" "}
@@ -841,10 +862,11 @@ export function CTA({
           </a>
           <a
             className="button button-outline light"
+            data-cms-key={secondaryLabelCmsKey}
             href={secondaryHref}
           >
-            {secondaryLabel ||
-              (english ? "Send an enquiry" : "Gửi yêu cầu tư vấn")}
+            <span data-cms-key={secondaryLabelCmsKey}>{secondaryLabel ||
+              (english ? "Send an enquiry" : "Gửi yêu cầu tư vấn")}</span>
           </a>
         </div>
       </div>

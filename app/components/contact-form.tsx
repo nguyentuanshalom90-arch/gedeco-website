@@ -52,13 +52,13 @@ export function ContactForm({ english = false, labels }: { english?: boolean; la
     }
   }
   return <form className="contact-form" noValidate onSubmit={submit}>
-    <p className="eyebrow gold-text">{copy.eyebrow}</p><h2>{copy.title}</h2>
-    <div className="form-two"><label><span>{copy.name} <b className="required-mark" aria-hidden="true">*</b></span><input name="name" required type="text" placeholder={copy.namePlaceholder} /></label><label><span>{copy.company}</span><input name="company" type="text" placeholder={copy.companyPlaceholder} /></label><label><span>{copy.phone} <b className="required-mark" aria-hidden="true">*</b></span><input name="phone" required type="tel" placeholder={copy.phonePlaceholder} /></label><label><span>{copy.email} <b className="required-mark" aria-hidden="true">*</b></span><input name="email" required type="email" placeholder={copy.email} /></label></div>
-    <label>{copy.interest}<select name="productInterest" defaultValue=""><option value="" disabled>{copy.select}</option><option>{copy.tea}</option><option>{copy.agriculture}</option><option>{copy.export}</option><option>{copy.business}</option></select></label>
-    <label>{copy.message}<textarea name="message" placeholder={copy.messagePlaceholder} rows={4} /></label>
+    <p className="eyebrow gold-text" data-cms-key="form.eyebrow">{copy.eyebrow}</p><h2 data-cms-key="form.title">{copy.title}</h2>
+    <div className="form-two"><label><span data-cms-key="form.name">{copy.name} <b className="required-mark" aria-hidden="true">*</b></span><input name="name" required type="text" placeholder={copy.namePlaceholder} /></label><label><span data-cms-key="form.company">{copy.company}</span><input name="company" type="text" placeholder={copy.companyPlaceholder} /></label><label><span data-cms-key="form.phone">{copy.phone} <b className="required-mark" aria-hidden="true">*</b></span><input name="phone" required type="tel" placeholder={copy.phonePlaceholder} /></label><label><span data-cms-key="form.email">{copy.email} <b className="required-mark" aria-hidden="true">*</b></span><input name="email" required type="email" placeholder={copy.email} /></label></div>
+    <label><span data-cms-key="form.interest">{copy.interest}</span><select name="productInterest" defaultValue=""><option value="" disabled>{copy.select}</option><option>{copy.tea}</option><option>{copy.agriculture}</option><option>{copy.export}</option><option>{copy.business}</option></select></label>
+    <label><span data-cms-key="form.message">{copy.message}</span><textarea name="message" placeholder={copy.messagePlaceholder} rows={4} /></label>
     <label className="contact-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
-    <label className="check-line"><input name="consent" required type="checkbox" /> <span>{copy.consent} <b className="required-mark" aria-hidden="true">*</b></span></label>
-    <button className="button button-gold" disabled={busy} type="submit">{busy ? copy.sending : copy.send} <span>→</span></button>
+    <label className="check-line"><input name="consent" required type="checkbox" /> <span data-cms-key="form.consent">{copy.consent} <b className="required-mark" aria-hidden="true">*</b></span></label>
+    <button className="button button-gold" data-cms-key="form.send" disabled={busy} type="submit">{busy ? copy.sending : copy.send} <span>→</span></button>
     {notice && <div className={`form-popup ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}><button type="button" aria-label={copy.close} onClick={() => setNotice(null)}>×</button><strong>{notice.type === 'success' ? copy.successTitle : copy.errorTitle}</strong><span>{notice.message}</span></div>}
   </form>;
 }

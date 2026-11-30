@@ -101,6 +101,10 @@ export function ShopHero({
             : "Thông tin sản phẩm và giải pháp hợp tác từ GEDECO.")
       }
       image={image}
+      eyebrowCmsKey={isProductsLanding ? "hero.eyebrow" : undefined}
+      titleCmsKey={isProductsLanding ? "hero.title" : undefined}
+      subtitleCmsKey={isProductsLanding ? "hero.subtitle" : undefined}
+      imageCmsKey={isProductsLanding ? "hero.image" : undefined}
     />
   );
 }
