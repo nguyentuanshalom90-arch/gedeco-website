@@ -211,6 +211,7 @@ export const dynamicSeed = [
   ["san-pham", "shopSupport", "name", "Hỗ trợ sản phẩm - tên nhân viên", "MỸ LINH", "", 41],
   ["san-pham", "shopSupport", "phone", "Hỗ trợ sản phẩm - số điện thoại", "SĐT: +(84) 914943653", "", 42],
   ["san-pham", "shopNews", "heading", "Tin nổi bật sản phẩm - tiêu đề", "TIN TỨC NỔI BẬT", "H2", 43],
+  ["san-pham", "shopSupport", "image", "Hỗ trợ sản phẩm - ảnh", "", "", 44, "IMAGE", "/assets/shop-support.optimized.webp", "Nhân viên hỗ trợ khách hàng GEDECO", ""],
   ["chinh-sach-hang-chinh-hang", "hero", "eyebrow", "Hero - nhãn", "HỖ TRỢ KHÁCH HÀNG", "", 1],
   ["chinh-sach-hang-chinh-hang", "hero", "title", "Hero - tiêu đề", "Chính sách hàng chính hãng", "H1", 2],
   ["chinh-sach-hang-chinh-hang", "hero", "subtitle", "Hero - mô tả", "GEDECO minh bạch nguồn gốc và đồng hành cùng khách hàng trong suốt quá trình lựa chọn sản phẩm.", "", 3],

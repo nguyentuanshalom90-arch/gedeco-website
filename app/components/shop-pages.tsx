@@ -19,11 +19,17 @@ type SharedChromeValue = {
   altText: string;
   caption: string;
 };
+type ShopBodyMediaValue = {
+  url: string;
+  altText: string;
+  caption: string;
+};
 const ShopChromeContext = createContext<{
   values: Record<string, SharedChromeValue>;
   loaded: boolean;
 }>({ values: {}, loaded: false });
 const ShopBodyContentContext = createContext<Record<string, string>>({});
+const ShopBodyMediaContext = createContext<Record<string, ShopBodyMediaValue>>({});
 
 function safeSharedUrl(value: string | undefined, fallback: string) {
   if (!value) return fallback;
@@ -167,8 +173,10 @@ export function ShopSidebar({ language = "vi" }: { language?: ShopLanguage }) {
       .catch(() => setNews([]));
   }, [language]);
   const bodyContent = useContext(ShopBodyContentContext);
+  const bodyMedia = useContext(ShopBodyMediaContext);
   const get = (key: string, fallback: string) => bodyContent[key] || chrome[key]?.value || fallback;
   const supportImage = chrome["shopSupport.image"];
+  const bodySupportImage = bodyMedia["shopSupport.image"];
   const showSupport = !loaded || Boolean(chrome["shopSupport.heading"]);
   const showNews = !loaded || Boolean(chrome["shopNews.heading"]);
   return (
@@ -184,16 +192,17 @@ export function ShopSidebar({ language = "vi" }: { language?: ShopLanguage }) {
           {(!loaded || supportImage) && (
             <>
               <img
-                src={supportImage?.imageUrl || "/assets/shop-support.optimized.webp"}
+                data-cms-key="shopSupport.image"
+                src={bodySupportImage?.url || supportImage?.imageUrl || "/assets/shop-support.optimized.webp"}
                 alt={
-                  supportImage?.altText ||
+                  bodySupportImage?.altText || supportImage?.altText ||
                   (english
                     ? "GEDECO customer support representative"
                     : "Nhân viên hỗ trợ khách hàng GEDECO")
                 }
               />
-              {supportImage?.caption ? (
-                <small>{supportImage.caption}</small>
+              {(bodySupportImage?.caption || supportImage?.caption) ? (
+                <small>{bodySupportImage?.caption || supportImage?.caption}</small>
               ) : null}
             </>
           )}
@@ -245,6 +254,7 @@ export function ShopShell({
   alternateVietnamesePath,
   heroCmsEditable = false,
   bodyContent = {},
+  bodyMedia = {},
 }: {
   children: React.ReactNode;
   hero?: boolean;
@@ -258,6 +268,7 @@ export function ShopShell({
   alternateVietnamesePath?: string | null;
   heroCmsEditable?: boolean;
   bodyContent?: Record<string, string>;
+  bodyMedia?: Record<string, ShopBodyMediaValue>;
 }) {
   const [chrome, setChrome] = useState<Record<string, SharedChromeValue>>({});
   const [chromeLoaded, setChromeLoaded] = useState(false);
@@ -279,6 +290,7 @@ export function ShopShell({
   }, [language]);
   return (
     <ShopBodyContentContext.Provider value={bodyContent}>
+    <ShopBodyMediaContext.Provider value={bodyMedia}>
     <ShopChromeContext.Provider
       value={{ values: chrome, loaded: chromeLoaded }}
     >
@@ -305,6 +317,7 @@ export function ShopShell({
         <ContactActions english={language === "en"} />
       </div>
     </ShopChromeContext.Provider>
+    </ShopBodyMediaContext.Provider>
     </ShopBodyContentContext.Provider>
   );
 }
