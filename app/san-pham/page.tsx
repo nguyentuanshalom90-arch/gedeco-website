@@ -24,5 +24,5 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const initialCategory = category || 'all';
   const sorted = [...products].sort((a, b) => (sourceOrder.indexOf(a.slug) === -1 ? 99 : sourceOrder.indexOf(a.slug)) - (sourceOrder.indexOf(b.slug) === -1 ? 99 : sourceOrder.indexOf(b.slug)));
   const hero = content.media['hero.image'];
-  return <ShopShell current="Sản phẩm" heroTitle={values['hero.title'] || 'Sản phẩm trong nước và xuất khẩu'} heroEyebrow={values['hero.eyebrow'] || 'GEDECO PRODUCTS'} heroSubtitle={values['hero.subtitle']} heroImage={hero?.url}><div className="shop-width shop-page-layout"><div className="shop-main"><ShopBreadcrumb current="Sản phẩm" /><ProductCatalog items={sorted} initialCategory={initialCategory} focusSearch={params.focus === 'search'} /></div><ShopSidebar /></div></ShopShell>;
+  return <ShopShell current="Sản phẩm" heroTitle={values['hero.title'] || 'Sản phẩm trong nước và xuất khẩu'} heroEyebrow={values['hero.eyebrow'] || 'GEDECO PRODUCTS'} heroSubtitle={values['hero.subtitle']} heroImage={hero?.url} heroCmsEditable><div className="shop-width shop-page-layout"><div className="shop-main"><ShopBreadcrumb current="Sản phẩm" /><ProductCatalog items={sorted} initialCategory={initialCategory} focusSearch={params.focus === 'search'} /></div><ShopSidebar /></div></ShopShell>;
 }

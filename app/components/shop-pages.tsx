@@ -71,12 +71,14 @@ export function ShopHero({
   language = "vi",
   image = "/assets/banner-1.optimized.webp",
   subtitle,
+  cmsEditable = false,
 }: {
   title?: string;
   eyebrow?: string;
   language?: ShopLanguage;
   image?: string;
   subtitle?: string;
+  cmsEditable?: boolean;
 }) {
   const isProductsLanding = title === "Sản phẩm" || title === "Products";
   const english = language === "en";
@@ -101,10 +103,10 @@ export function ShopHero({
             : "Thông tin sản phẩm và giải pháp hợp tác từ GEDECO.")
       }
       image={image}
-      eyebrowCmsKey={isProductsLanding ? "hero.eyebrow" : undefined}
-      titleCmsKey={isProductsLanding ? "hero.title" : undefined}
-      subtitleCmsKey={isProductsLanding ? "hero.subtitle" : undefined}
-      imageCmsKey={isProductsLanding ? "hero.image" : undefined}
+      eyebrowCmsKey={cmsEditable ? "hero.eyebrow" : undefined}
+      titleCmsKey={cmsEditable ? "hero.title" : undefined}
+      subtitleCmsKey={cmsEditable ? "hero.subtitle" : undefined}
+      imageCmsKey={cmsEditable ? "hero.image" : undefined}
     />
   );
 }
@@ -239,6 +241,7 @@ export function ShopShell({
   heroSubtitle,
   alternateEnglishPath,
   alternateVietnamesePath,
+  heroCmsEditable = false,
 }: {
   children: React.ReactNode;
   hero?: boolean;
@@ -250,6 +253,7 @@ export function ShopShell({
   heroSubtitle?: string;
   alternateEnglishPath?: string | null;
   alternateVietnamesePath?: string | null;
+  heroCmsEditable?: boolean;
 }) {
   const [chrome, setChrome] = useState<Record<string, SharedChromeValue>>({});
   const [chromeLoaded, setChromeLoaded] = useState(false);
@@ -288,6 +292,7 @@ export function ShopShell({
             language={language}
             image={heroImage}
             subtitle={heroSubtitle}
+            cmsEditable={heroCmsEditable}
           />
         )}
         <main>{children}</main>
