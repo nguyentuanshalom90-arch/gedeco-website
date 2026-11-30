@@ -23,6 +23,7 @@ const ShopChromeContext = createContext<{
   values: Record<string, SharedChromeValue>;
   loaded: boolean;
 }>({ values: {}, loaded: false });
+const ShopBodyContentContext = createContext<Record<string, string>>({});
 
 function safeSharedUrl(value: string | undefined, fallback: string) {
   if (!value) return fallback;
@@ -165,7 +166,8 @@ export function ShopSidebar({ language = "vi" }: { language?: ShopLanguage }) {
       .then((payload) => setNews(payload?.items || []))
       .catch(() => setNews([]));
   }, [language]);
-  const get = (key: string, fallback: string) => chrome[key]?.value || fallback;
+  const bodyContent = useContext(ShopBodyContentContext);
+  const get = (key: string, fallback: string) => bodyContent[key] || chrome[key]?.value || fallback;
   const supportImage = chrome["shopSupport.image"];
   const showSupport = !loaded || Boolean(chrome["shopSupport.heading"]);
   const showNews = !loaded || Boolean(chrome["shopNews.heading"]);
@@ -173,7 +175,7 @@ export function ShopSidebar({ language = "vi" }: { language?: ShopLanguage }) {
     <aside className="shop-sidebar">
       {showSupport && (
         <section className="shop-support">
-          <h2>
+          <h2 data-cms-key="shopSupport.heading">
             {get(
               "shopSupport.heading",
               english ? "CUSTOMER SUPPORT" : "HỖ TRỢ KHÁCH HÀNG",
@@ -196,12 +198,12 @@ export function ShopSidebar({ language = "vi" }: { language?: ShopLanguage }) {
             </>
           )}
           {(!loaded || chrome["shopSupport.name"]) && (
-            <strong>
+            <strong data-cms-key="shopSupport.name">
               {get("shopSupport.name", english ? "MY LINH" : "MỸ LINH")}
             </strong>
           )}
           {(!loaded || chrome["shopSupport.phone"]) && (
-            <span>
+            <span data-cms-key="shopSupport.phone">
               {get(
                 "shopSupport.phone",
                 english ? "Phone: +(84) 914943653" : "SĐT: +(84) 914943653",
@@ -212,7 +214,7 @@ export function ShopSidebar({ language = "vi" }: { language?: ShopLanguage }) {
       )}
       {showNews && (
         <section className="shop-news">
-          <h2>
+          <h2 data-cms-key="shopNews.heading">
             {get(
               "shopNews.heading",
               english ? "FEATURED NEWS" : "TIN TỨC NỔI BẬT",
@@ -242,6 +244,7 @@ export function ShopShell({
   alternateEnglishPath,
   alternateVietnamesePath,
   heroCmsEditable = false,
+  bodyContent = {},
 }: {
   children: React.ReactNode;
   hero?: boolean;
@@ -254,6 +257,7 @@ export function ShopShell({
   alternateEnglishPath?: string | null;
   alternateVietnamesePath?: string | null;
   heroCmsEditable?: boolean;
+  bodyContent?: Record<string, string>;
 }) {
   const [chrome, setChrome] = useState<Record<string, SharedChromeValue>>({});
   const [chromeLoaded, setChromeLoaded] = useState(false);
@@ -274,6 +278,7 @@ export function ShopShell({
       .catch(() => setChromeLoaded(true));
   }, [language]);
   return (
+    <ShopBodyContentContext.Provider value={bodyContent}>
     <ShopChromeContext.Provider
       value={{ values: chrome, loaded: chromeLoaded }}
     >
@@ -300,6 +305,7 @@ export function ShopShell({
         <ContactActions english={language === "en"} />
       </div>
     </ShopChromeContext.Provider>
+    </ShopBodyContentContext.Provider>
   );
 }
 
