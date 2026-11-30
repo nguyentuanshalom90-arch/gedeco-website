@@ -265,7 +265,10 @@
     el.addEventListener('click', function (e) {
       e.stopPropagation();
       var anchor = el.closest('a');
-      if (anchor) e.preventDefault();
+      if (anchor || el.closest('label')) e.preventDefault();
+    });
+    el.addEventListener('mousedown', function (e) {
+      if (el.closest('label')) e.preventDefault();
     });
   }
 

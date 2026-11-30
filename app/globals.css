@@ -583,7 +583,7 @@ figcaption{display:none!important}
 @media (max-width:900px){.news-cards-track .news-card{flex-basis:calc((100vw - 42px)/2)}}
 @media (max-width:640px){.news .container{width:calc(100% - 32px)}.news-cards-track .news-card{flex-basis:calc((100vw - 42px)/2);margin-right:10px}.news-card figure img{height:140px}.news-card h3{margin-left:12px;margin-right:12px;font-size:14px;min-height:58px}.news-card small{padding-left:12px;padding-right:12px}.news-card>a{margin-left:12px;margin-right:12px}.home-welcome-marquee span{font-size:12px}}
 @media (max-width:640px){.news-intro{align-items:flex-start;flex-direction:column;gap:8px;padding-bottom:14px}.news-all-link{font-size:10px}}
-@media (prefers-reduced-motion:reduce){.home-welcome-marquee-track{animation:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.home-welcome-marquee-track{animation:gedeco-marquee 26s linear infinite!important}}
 @media (prefers-reduced-motion:reduce){.news-cards-track{animation:none;transform:none!important}}
 
 /* News cards use the same hover focus treatment as the homepage product carousel. */
@@ -1144,3 +1144,7 @@ body{overflow-x:clip}
   .home-project-grid img { height: 220px; }
 }
 
+/* Contact quick-action copy is intentionally readable on desktop and mobile. */
+.quick-contact-grid>a>span:not(.chat-badge),
+.quick-contact-grid>a>span:not(.chat-badge) b,
+.quick-contact-grid>a>span:not(.chat-badge) span { font-size:16px!important; }
