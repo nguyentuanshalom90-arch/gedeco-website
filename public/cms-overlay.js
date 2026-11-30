@@ -267,18 +267,9 @@
       var anchor = el.closest('a');
       if (anchor || el.closest('label')) e.preventDefault();
     }, true);
-    el.addEventListener('mousedown', function (e) {
-      if (el.closest('label')) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
-    el.addEventListener('pointerdown', function (e) {
-      if (el.closest('label')) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
+    // Do not cancel mousedown/pointerdown here: contenteditable needs the
+    // native focus/caret behavior. The click handler above prevents the
+    // label's default control activation after the editor has received focus.
   }
 
   /* ── Mark Image Element ────────────────────────────────────── */
