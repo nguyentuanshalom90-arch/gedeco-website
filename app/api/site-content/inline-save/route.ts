@@ -38,24 +38,23 @@ export async function POST(request: Request) {
       where: { pageKey },
       select: { route: true },
     });
+    if (!page) return Response.json({ error: "Page không tồn tại." }, { status: 404 });
 
     let savedCount = 0;
-    for (const change of changes) {
-      if (!change.id) continue;
-      const data: Record<string, unknown> = {};
-      if (typeof change.value === "string") data.value = change.value;
-      if (typeof change.imageUrl === "string") data.imageUrl = change.imageUrl;
-      if (typeof change.altText === "string") data.altText = change.altText;
-      if (typeof change.imageCaption === "string") data.imageCaption = change.imageCaption;
-
-      if (Object.keys(data).length > 0) {
-        const result = await prisma.siteDynamicContent.updateMany({
-          where: { id: change.id, pageKey },
-          data,
-        });
-        savedCount += result.count;
+    await prisma.$transaction(async (tx) => {
+      for (const change of changes.slice(0, 300)) {
+        if (!change.id) continue;
+        const data: Record<string, unknown> = {};
+        if (typeof change.value === "string") data.value = change.value;
+        if (typeof change.imageUrl === "string") data.imageUrl = change.imageUrl;
+        if (typeof change.altText === "string") data.altText = change.altText;
+        if (typeof change.imageCaption === "string") data.imageCaption = change.imageCaption;
+        if (Object.keys(data).length > 0) {
+          const result = await tx.siteDynamicContent.updateMany({ where: { id: change.id, pageKey, isVisible: true }, data });
+          savedCount += result.count;
+        }
       }
-    }
+    });
 
     if (savedCount === 0) {
       return Response.json({ error: "Không tìm thấy field hợp lệ của page để lưu." }, { status: 400 });
@@ -68,7 +67,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return Response.json({ ok: true, savedCount });
+    return Response.json({ ok: true, savedCount }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Lỗi lưu nội dung.";
     return Response.json({ error: message }, { status: 500 });

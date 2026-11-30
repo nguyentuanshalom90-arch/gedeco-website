@@ -10,6 +10,7 @@ import { siteConfig } from "@/lib/site-config";
 import { getPublicSiteContent } from "@/lib/site-content-public";
 import { LanguageAwareSkipLink } from "./components/language-aware-skip-link";
 import { CmsOverlayLoader } from "./components/CmsOverlayLoader";
+import { CmsAutoTextRuntime } from "./components/CmsAutoTextRuntime";
 
 const bodyFont = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
@@ -63,6 +64,7 @@ export default async function RootLayout({
       <body className={`${bodyFont.variable} ${displayFont.variable}`}>
         <LanguageAwareSkipLink />
         {children}
+        <CmsAutoTextRuntime />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

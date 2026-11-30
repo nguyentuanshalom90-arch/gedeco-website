@@ -13,6 +13,7 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
   const existingKeys = new Set(allRows.map((row) => `${row.kind}.${row.sectionKey}.${row.fieldKey}`));
   const dynamicRows = rows.filter((row) => row.kind === "DYNAMIC");
   const staticRows = rows.filter((row) => row.kind === "STATIC");
+  let autoValues = Object.fromEntries(dynamicRows.filter((row) => row.autoSelector).map((row) => [row.autoSelector as string, row.value]));
   const values = Object.fromEntries(dynamicRows.map((row) => [`${row.sectionKey}.${row.fieldKey}`, row.value]));
   const media = Object.fromEntries(rows.filter((row) => row.imageUrl).map((row) => [`${row.kind === "STATIC" ? "static." : ""}${row.sectionKey}.${row.fieldKey}`, { url: optimizedStaticMediaUrl(row.imageUrl), altText: row.altText || "", caption: row.imageCaption || "" }]));
   for (const [seedPage, sectionKey, fieldKey, , value] of dynamicSeed) {
@@ -27,6 +28,10 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
     for (const row of dynamicRows) {
       const payload = byId.get(row.id)?.payload;
       if (payload && typeof payload === "object" && typeof (payload as Record<string, unknown>).value === "string") { values[`${row.sectionKey}.${row.fieldKey}`] = (payload as Record<string, string>).value; translatedKeys.push(`${row.sectionKey}.${row.fieldKey}`); }
+      if (row.autoSelector) {
+        if (payload && typeof payload === "object" && typeof (payload as Record<string, unknown>).value === "string") autoValues[row.autoSelector] = (payload as Record<string, string>).value;
+        else delete autoValues[row.autoSelector];
+      }
       if (payload && typeof payload === "object" && media[`${row.sectionKey}.${row.fieldKey}`]) media[`${row.sectionKey}.${row.fieldKey}`] = { ...media[`${row.sectionKey}.${row.fieldKey}`], altText: typeof (payload as Record<string, unknown>).altText === "string" ? (payload as Record<string, string>).altText : media[`${row.sectionKey}.${row.fieldKey}`].altText, caption: typeof (payload as Record<string, unknown>).imageCaption === "string" ? (payload as Record<string, string>).imageCaption : media[`${row.sectionKey}.${row.fieldKey}`].caption };
     }
     const staticValues = Object.fromEntries(staticRows.map((row) => {
@@ -40,13 +45,14 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
       const key = `static.${row.sectionKey}.${row.fieldKey}`;
       if (payload && typeof payload === "object" && media[key]) media[key] = { ...media[key], altText: typeof (payload as Record<string, unknown>).altText === "string" ? (payload as Record<string, string>).altText : media[key].altText, caption: typeof (payload as Record<string, unknown>).imageCaption === "string" ? (payload as Record<string, string>).imageCaption : media[key].caption };
     }
-    return { page: page ? { ...page, h1: typeof firstPayload?.h1 === "string" && firstPayload.h1 ? firstPayload.h1 : page.h1, metaTitle: typeof firstPayload?.metaTitle === "string" && firstPayload.metaTitle ? firstPayload.metaTitle : page.metaTitle, metaDescription: typeof firstPayload?.metaDescription === "string" && firstPayload.metaDescription ? firstPayload.metaDescription : page.metaDescription } : page, values, staticValues, media, translatedKeys };
+    return { page: page ? { ...page, h1: typeof firstPayload?.h1 === "string" && firstPayload.h1 ? firstPayload.h1 : page.h1, metaTitle: typeof firstPayload?.metaTitle === "string" && firstPayload.metaTitle ? firstPayload.metaTitle : page.metaTitle, metaDescription: typeof firstPayload?.metaDescription === "string" && firstPayload.metaDescription ? firstPayload.metaDescription : page.metaDescription } : page, values, staticValues, autoValues, media, translatedKeys };
   }
   return {
     page,
     values,
     staticValues: Object.fromEntries(staticRows.map((row) => [`${row.sectionKey}.${row.fieldKey}`, row.value])),
     media,
+    autoValues,
     translatedKeys: [],
   };
 }

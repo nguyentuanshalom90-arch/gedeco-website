@@ -292,6 +292,8 @@ model SiteDynamicContent {
   imageUrl     String?
   altText      String?
   imageCaption String?
+  autoSelector String?
+  autoSourceValue String?
   isVisible    Boolean         @default(true)
   sortOrder    Int             @default(0)
   createdAt    DateTime        @default(now())

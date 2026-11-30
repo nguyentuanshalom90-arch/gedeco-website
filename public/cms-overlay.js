@@ -25,6 +25,57 @@
     return String(str || '').replace(/[\s\r\n\t\u00a0]+/g, '').toLowerCase();
   }
 
+  function autoHash(value) {
+    var hash = 2166136261;
+    for (var i = 0; i < value.length; i += 1) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+  }
+
+  function autoSelector(el) {
+    var parts = [];
+    var current = el;
+    while (current && current.nodeType === 1 && current !== document.body) {
+      var index = 1;
+      var sibling = current;
+      while ((sibling = sibling.previousElementSibling)) {
+        if (sibling.tagName === current.tagName) index += 1;
+      }
+      parts.unshift(current.tagName.toLowerCase() + ':nth-of-type(' + index + ')');
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function isAutoTextCandidate(el) {
+    if (!el) return false;
+    if (!/^(H1|H2|H3|H4|H5|H6|P|A|SPAN|STRONG|SMALL|LI|LABEL|FIGCAPTION)$/.test(el.tagName)) return false;
+    if (el.closest('header,footer,nav,script,style,noscript,svg,[aria-hidden="true"],[data-cms-key],[data-cms-id],.home-products,.news,.product-card,.news-card')) return false;
+    if (!el.closest('main')) return false;
+    var text = norm(el.innerText || el.textContent || '');
+    return text.length >= 2 && text.length <= 500 && !/^[\d\W_]+$/.test(text);
+  }
+
+  function discoverAutoText(rows) {
+    var known = {};
+    rows.forEach(function (row) { if (row.autoSelector) known[row.autoSelector] = true; });
+    var items = [];
+    Array.from(document.body.querySelectorAll('main h1,main h2,main h3,main h4,main h5,main h6,main p,main a,main span,main strong,main small,main li,main label,main figcaption')).forEach(function (el) {
+      if (!isAutoTextCandidate(el)) return;
+      var selector = autoSelector(el);
+      if (known[selector]) return;
+      known[selector] = true;
+      items.push({ selector: selector, value: norm(el.innerText || el.textContent || '') });
+    });
+    if (!items.length) return Promise.resolve(rows);
+    return fetch('/api/site-content/auto-discover', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pageKey: pageKey(), items: items }),
+    }).then(function () { return fetch('/api/site-content/fields?page=' + pageKey(), { cache: 'no-store' }).then(function (r) { return r.json(); }); }).then(function (data) { return data.rows || rows; }).catch(function () { return rows; });
+  }
+
   function pageKey() {
     var p = window.location.pathname.replace(/\/$/, '').replace(/^\/en/, '') || '/';
     var map = {
@@ -438,7 +489,7 @@
       // checked before selector/value heuristics so duplicate text and DOM
       // changes cannot attach a row to the wrong element.
       var cmsKey = row.sectionKey + '.' + row.fieldKey;
-      var exact = allEls.find(function (el) { return el.getAttribute('data-cms-key') === cmsKey; });
+      var exact = row.autoSelector ? document.querySelector(row.autoSelector) : allEls.find(function (el) { return el.getAttribute('data-cms-key') === cmsKey; });
       if (exact) {
         if (row.contentType === 'IMAGE' || exact.tagName === 'IMG') {
           markImgEl(exact.tagName === 'IMG' ? exact : exact.querySelector('img'), row);
@@ -750,9 +801,11 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         var rows = data.rows || [];
-        annotate(rows);
-        createToolbar();
-        window.parent.postMessage({ type: 'gedeco-cms-ready', pageKey: pk, count: rows.length }, '*');
+        discoverAutoText(rows).then(function (freshRows) {
+          annotate(freshRows);
+          createToolbar();
+          window.parent.postMessage({ type: 'gedeco-cms-ready', pageKey: pk, count: freshRows.length }, '*');
+        });
       })
       .catch(function () {
         window.parent.postMessage({ type: 'gedeco-cms-ready', pageKey: pk, count: 0 }, '*');

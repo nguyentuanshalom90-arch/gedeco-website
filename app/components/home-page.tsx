@@ -12,7 +12,7 @@ type IconName = 'globe' | 'handshake' | 'chart' | 'people' | 'box' | 'ship' | 't
 
 type ChromeValue = { value: string; url: string; imageUrl: string; altText: string; caption: string };
 export type ContentMedia = { url: string; altText: string; caption: string };
-export type HomeInitialContent = { values: Record<string, string>; staticValues: Record<string, string>; media: Record<string, ContentMedia>; translatedKeys: string[] };
+export type HomeInitialContent = { values: Record<string, string>; staticValues: Record<string, string>; autoValues?: Record<string, string>; media: Record<string, ContentMedia>; translatedKeys: string[] };
 type HomeCategory = { id: string; name: string; slug: string; nameEn: string; slugEn: string };
 
 export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
