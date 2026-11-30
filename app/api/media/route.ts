@@ -9,7 +9,7 @@ import { requireDashboardSession } from "@/lib/dashboard/auth";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 8 * 1024 * 1024;
-const allowedFormats = new Map([["jpeg", "jpg"], ["png", "png"], ["webp", "webp"]]);
+const allowedFormats = new Map([["jpeg", "jpg"], ["png", "png"], ["webp", "webp"], ["svg", "svg"]]);
 
 async function listImageFiles(root: string, relative = ""): Promise<string[]> {
   const directory = path.join(root, relative);
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "File không phải ảnh hợp lệ." }, { status: 422 });
   }
   const extension = metadata.format ? allowedFormats.get(metadata.format) : undefined;
-  if (!extension || !metadata.width || !metadata.height) return Response.json({ error: "Chỉ hỗ trợ PNG, JPG hoặc WebP." }, { status: 415 });
+  if (!extension || !metadata.width || !metadata.height) return Response.json({ error: "Chỉ hỗ trợ PNG, JPG, WebP hoặc SVG." }, { status: 415 });
 
   const id = randomUUID();
   const originalFile = `${id}.original.${extension}`;

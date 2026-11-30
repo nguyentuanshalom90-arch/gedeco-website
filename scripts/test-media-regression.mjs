@@ -117,6 +117,7 @@ try {
     { name: "qa-alpha.png", mime: "image/png", format: "png", alpha: true, alt: "QA PNG alpha", caption: "QA PNG caption", buffer: await sharp({ create: { width: 32, height: 24, channels: 4, background: { r: 20, g: 100, b: 180, alpha: 0.45 } } }).png().toBuffer() },
     { name: "qa-photo.jpg", mime: "image/jpeg", format: "jpeg", alpha: false, alt: "QA JPEG", caption: "QA JPEG caption", buffer: await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 220, g: 160, b: 40 } } }).jpeg().toBuffer() },
     { name: "qa-source.webp", mime: "image/webp", format: "webp", alpha: false, alt: "QA WebP", caption: "QA WebP caption", buffer: await sharp({ create: { width: 36, height: 28, channels: 3, background: { r: 70, g: 150, b: 90 } } }).webp().toBuffer() },
+    { name: "qa-vector.svg", mime: "image/svg+xml", format: "svg", alpha: false, alt: "QA SVG", caption: "QA SVG caption", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32" viewBox="0 0 48 32"><rect width="48" height="32" fill="#0f7040"/><circle cx="24" cy="16" r="10" fill="#f6b73c"/></svg>') },
   ];
 
   for (const fixture of fixtures) {
@@ -143,7 +144,7 @@ try {
   assert.match(mediaStorageErrorMessage(Object.assign(new Error("private path"), { code: "ENOSPC" })), /Dung lượng/);
   assert.match(mediaStorageErrorMessage(Object.assign(new Error("private path"), { code: "EDQUOT" })), /quota/);
   assert(!mediaStorageErrorMessage(new Error("C:\\secret\\uploads")).includes("secret"), "Thông báo lỗi không được lộ đường dẫn storage.");
-  console.log("MEDIA_REGRESSION_PASS png jpeg webp alpha fake-mime zero-byte enoent eacces enospc edquot metadata soft-delete");
+  console.log("MEDIA_REGRESSION_PASS png jpeg webp svg alpha fake-mime zero-byte enoent eacces enospc edquot metadata soft-delete");
 } finally {
   if (createdIds.length) await prisma.mediaAsset.deleteMany({ where: { id: { in: createdIds } } });
   await Promise.allSettled([...createdPaths].map((filename) => fs.unlink(filename)));

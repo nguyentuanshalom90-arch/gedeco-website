@@ -28,7 +28,7 @@ export function BimiMediaSourcePicker({ value, altText, caption, onSelect, onCle
     finally { setBusy(false); event.target.value = ""; }
   }
   return <div className="bimi-media-picker">
-    <input ref={inputRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} />
+    <input ref={inputRef} hidden type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={upload} />
     {value ? <div className="bimi-media-current"><img src={value} alt={altText || "Media đã chọn"} /><div><strong>Media đang dùng</strong><small>{value}</small></div><button type="button" onClick={onClear}>Bỏ chọn</button></div> : <p className="bimi-media-empty">Chưa có asset riêng; frontend sẽ dùng giá trị mặc định nếu có.</p>}
     <button type="button" className="bimi-media-trigger" onClick={() => void openPicker()} disabled={disabled || busy}><span>Chọn file</span><span>{value || "No file chosen"}</span></button>
     {open ? <div className="bimi-media-panel" role="dialog" aria-label="Chọn media">

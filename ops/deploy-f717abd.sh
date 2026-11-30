@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 APP=/home/gedeco.vn/app
-NEW="$APP/releases/release-f717abd2"
-test -s /tmp/release-f717abd2-source.tar
-test -s /tmp/release-f717abd2-next.tar
+NEW="$APP/releases/release-upload-20261130"
+test -s /tmp/release-upload-20261130-source.tar
+test -s /tmp/release-upload-20261130-next.tar
 test ! -e "$NEW"
 mkdir -p "$NEW"
-tar -xf /tmp/release-f717abd2-source.tar -C "$NEW"
-tar -xf /tmp/release-f717abd2-next.tar -C "$NEW"
+tar -xf /tmp/release-upload-20261130-source.tar -C "$NEW"
+tar -xf /tmp/release-upload-20261130-next.tar -C "$NEW"
 cp -a "$NEW/.next/standalone/." "$NEW/"
 cp -a "$APP/current/node_modules" "$NEW/node_modules"
+cd "$NEW"
+npm install --no-save --package-lock=false --omit=dev --include=optional sharp@0.35.5 >/tmp/gedeco-sharp-install.log 2>&1
 rm -f "$NEW/.env"
 rm -rf "$NEW/.uploads"
 test -f "$NEW/server.js"
 test -f "$NEW/node_modules/next/dist/shared/lib/constants.js"
+test -f "$NEW/node_modules/@img/sharp-linux-x64/package.json"
+node -e 'const sharp = require("sharp"); if (!sharp.versions?.vips) process.exit(1); console.log("SHARP_RUNTIME_OK")'
 test ! -e "$NEW/.env"
 test ! -e "$NEW/.uploads"
 ln -s "$NEW" "$APP/current.next"
