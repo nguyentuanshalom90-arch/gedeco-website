@@ -266,10 +266,19 @@
       e.stopPropagation();
       var anchor = el.closest('a');
       if (anchor || el.closest('label')) e.preventDefault();
-    });
+    }, true);
     el.addEventListener('mousedown', function (e) {
-      if (el.closest('label')) e.preventDefault();
-    });
+      if (el.closest('label')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+    el.addEventListener('pointerdown', function (e) {
+      if (el.closest('label')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
   }
 
   /* ── Mark Image Element ────────────────────────────────────── */

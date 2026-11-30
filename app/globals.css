@@ -1148,3 +1148,6 @@ body{overflow-x:clip}
 .quick-contact-grid>a>span:not(.chat-badge),
 .quick-contact-grid>a>span:not(.chat-badge) b,
 .quick-contact-grid>a>span:not(.chat-badge) span { font-size:16px!important; }
+main .quick-contact-grid>a>span:not(.chat-badge),
+main .quick-contact-grid>a>span:not(.chat-badge) b,
+main .quick-contact-grid>a>span:not(.chat-badge) span { font-size:16px!important; }
