@@ -894,7 +894,7 @@ export function NewsCard({
   const [image = "", category = "", date = "", title = ""] = item || [];
   const imageUrl = image.startsWith("/") ? image : `/assets/${image}`;
   return (
-    <article className="inner-news-card">
+    <article className="inner-news-card" data-cms-dynamic="article">
       <figure>
         <img src={imageUrl} alt={imageAlt || title} />
         {imageCaption ? <figcaption>{imageCaption}</figcaption> : null}

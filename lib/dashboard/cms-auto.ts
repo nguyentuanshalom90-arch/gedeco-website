@@ -12,9 +12,13 @@ export function cmsAutoFieldKey(selector: string) {
 }
 
 export function cmsPageKeyFromPath(pathname: string) {
-  const normalized = pathname.replace(/\/$/, "").replace(/^\/en/, "") || "/";
+  const normalized = pathname.replace(/\/$/, "").replace(/^\/en(?=\/|$)/, "") || "/";
   const map: Record<string, string> = {
     "/": "home",
+    "/about": "gioi-thieu",
+    "/news": "tin-tuc",
+    "/products": "san-pham",
+    "/contact": "lien-he",
     "/gioi-thieu": "gioi-thieu",
     "/tin-tuc": "tin-tuc",
     "/san-pham": "san-pham",
@@ -24,5 +28,5 @@ export function cmsPageKeyFromPath(pathname: string) {
     "/giao-hang-va-thanh-toan": "giao-hang-va-thanh-toan",
     "/doi-tra-va-bao-hanh": "doi-tra-va-bao-hanh",
   };
-  return map[normalized] || "home";
+  return map[normalized] || normalized.slice(1);
 }

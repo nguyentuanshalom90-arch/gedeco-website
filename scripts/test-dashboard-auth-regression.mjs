@@ -60,7 +60,7 @@ assert(dashboard.status === 200 && dashboardHtml.includes("Tổng quan"), "Sessi
 const dashboardTabs = [
   ["posts", "Quản lý bài viết"],
   ["products", "Sản phẩm"],
-  ["site-content", "Quản lý nội dung"],
+  ["site-content", "Quản lý page"],
   ["payment", "Thanh toán"],
   ["shipping", "Vận chuyển"],
 ];
@@ -73,7 +73,7 @@ for (const [tab, marker] of dashboardTabs) {
 for (const legacyTab of ["pages", "content", "chrome", "media"]) {
   const response = await fetch(`${baseUrl}/dashboard?view=dashboard&tab=${legacyTab}`, { headers: { Cookie: cookie } });
   const html = await response.text();
-  assert(response.status === 200 && html.includes("Tổng quan") && !html.includes("Quản lý page"), `Legacy dashboard tab ${legacyTab} chưa được đưa về màn hình mặc định.`);
+  assert(response.status === 200 && html.includes("Tổng quan") && !html.includes("CMS · NỘI DUNG"), `Legacy dashboard tab ${legacyTab} chưa được đưa về màn hình mặc định.`);
 }
 
 const unauthenticatedMedia = await fetch(`${baseUrl}/api/media`);

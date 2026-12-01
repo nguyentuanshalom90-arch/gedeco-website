@@ -8,7 +8,7 @@
  * - Click directly on any media to open media picker (choose from library or upload)
  * - Floating save toolbar + parent postMessage bridge
  */
-(function () {
+(async function () {
   'use strict';
 
   if (window.__geDecoCmsOverlayLoaded) return;
@@ -16,6 +16,7 @@
 
   var params = new URLSearchParams(window.location.search);
   if (params.get('cmsPreview') !== '1') return;
+  var domBindings = window.__cmsDomBindings || await import('/cms-dom-bindings.mjs');
 
   function norm(str) {
     return String(str || '').replace(/\s+/g, ' ').trim();
@@ -34,52 +35,167 @@
     return (hash >>> 0).toString(36);
   }
 
-  function autoSelector(el) {
-    var parts = [];
-    var current = el;
-    while (current && current.nodeType === 1 && current !== document.body) {
-      var index = 1;
-      var sibling = current;
-      while ((sibling = sibling.previousElementSibling)) {
-        if (sibling.tagName === current.tagName) index += 1;
-      }
-      parts.unshift(current.tagName.toLowerCase() + ':nth-of-type(' + index + ')');
-      current = current.parentElement;
+  var autoTargets = new Map();
+  var autoElementSelectors = new WeakMap();
+  function resolveAutoTarget(selector) {
+    var target = autoTargets.get(selector);
+    if (target && target.isConnected) return target;
+    if (selector.endsWith('::cms-background')) {
+      target = resolveAutoTarget(selector.slice(0, -16));
+      if (target) autoTargets.set(selector, target);
+      return target;
     }
-    return 'body > ' + parts.join(' > ');
+    var textMatch = /^(.*)::cms-text\((\d+)\)$/.exec(selector);
+    if (textMatch) {
+      var parent;
+      parent = domBindings.resolveContentSelector(document, textMatch[1], autoTargets);
+      if (!parent) return null;
+      var nodes = Array.from(parent.childNodes).filter(function (node) {
+        return node.nodeType === 3 && norm(node.textContent) || node.nodeType === 1 && node.hasAttribute('data-cms-auto-text');
+      });
+      var node = nodes[Number(textMatch[2])];
+      if (!node) return null;
+      if (node.nodeType === 3) {
+        target = document.createElement('span');
+        target.setAttribute('data-cms-auto-text', selector);
+        node.replaceWith(target);
+        target.appendChild(node);
+      } else target = node;
+      autoTargets.set(selector, target);
+      return target;
+    }
+    target = domBindings.resolveContentSelector(document, selector, autoTargets);
+    if (target) autoTargets.set(selector, target);
+    else autoTargets.delete(selector);
+    return target;
+  }
+  function autoSelector(el) {
+    if (el.hasAttribute('data-cms-auto-text')) return el.getAttribute('data-cms-auto-text');
+    if (autoElementSelectors.has(el)) return autoElementSelectors.get(el);
+    var selector = domBindings.createContentSelector(document, el);
+    autoElementSelectors.set(el, selector);
+    autoTargets.set(selector, el);
+    return selector;
+  }
+
+  var dynamicRegionSelector = '[data-cms-dynamic],.product-card,.shop-product-card,.news-card,.inner-news-card,.article-related-item';
+  function isDynamicRegion(el) {
+    return Boolean(el && el.closest(dynamicRegionSelector));
+  }
+
+  function contentArea(el) {
+    var shell = el.closest('header,footer');
+    return shell && !shell.closest('main,article,[data-cms-dynamic]') ? shell.tagName.toLowerCase() : 'page';
   }
 
   function isAutoTextCandidate(el) {
-    if (!el) return false;
-    if (!/^(H1|H2|H3|H4|H5|H6|P|A|SPAN|STRONG|SMALL|LI|LABEL|FIGCAPTION)$/.test(el.tagName)) return false;
-    if (el.closest('header,footer,nav,script,style,noscript,svg,[aria-hidden="true"],[data-cms-key],[data-cms-id],.home-products,.news,.product-card,.news-card')) return false;
-    if (!el.closest('main')) return false;
+    if (!el || isDynamicRegion(el)) return false;
+    if (!/^(H1|H2|H3|H4|H5|H6|P|A|SPAN|STRONG|SMALL|LI|LABEL|FIGCAPTION|DIV|BUTTON|EM|B|I)$/.test(el.tagName)) return false;
+    if (el.closest('script,style,noscript,svg,[aria-hidden="true"],[data-cms-key],[data-cms-id],[data-cms-ignore]')) return false;
+    if (el.closest('[data-cms-dynamic],.cms-img-btn,.cms-hero-banner-bar,.cms-float-bar')) return false;
+    // Never flatten a container: its leaf text elements are discovered separately.
+    if (el.children.length) return false;
     var text = norm(el.innerText || el.textContent || '');
-    return text.length >= 2 && text.length <= 500 && !/^[\d\W_]+$/.test(text);
+    return text.length >= 1 && text.length <= 5000;
   }
 
   function discoverAutoText(rows) {
+    // Give direct text nodes their own editing surface without flattening
+    // links, emphasis, icons or form controls in their parent.
+    document.querySelectorAll('body *').forEach(function (parent) {
+      if (!parent.children.length || isDynamicRegion(parent) || parent.closest('script,style,svg,[data-cms-key],[data-cms-id],[data-cms-dynamic],.cms-float-bar,.cms-hero-banner-bar')) return;
+      if (!/^(P|DIV|SPAN|A|LABEL|LI|H1|H2|H3|H4|H5|H6|BUTTON|FIGCAPTION)$/.test(parent.tagName)) return;
+      var base = autoSelector(parent);
+      var index = 0;
+      Array.from(parent.childNodes).forEach(function (node) {
+        if (node.nodeType === 1 && node.hasAttribute('data-cms-auto-text')) { index++; return; }
+        if (node.nodeType !== 3 || !norm(node.textContent)) return;
+        resolveAutoTarget(base + '::cms-text(' + index + ')');
+        index++;
+      });
+    });
     var known = {};
-    rows.forEach(function (row) { if (row.autoSelector) known[row.autoSelector] = true; });
+    var knownElements = new WeakSet();
+    var knownBackgrounds = new WeakSet();
+    rows.forEach(function (row) {
+      if (!row.autoSelector) return;
+      known[row.autoSelector] = true;
+      try {
+        var target = resolveAutoTarget(row.autoSelector);
+        if (target) {
+          if (row.contentType === 'IMAGE' && target.tagName !== 'IMG') knownBackgrounds.add(target);
+          else knownElements.add(target);
+        }
+      } catch (_) { /* A stale selector must not stop discovery of other fields. */ }
+    });
     var items = [];
-    Array.from(document.body.querySelectorAll('main h1,main h2,main h3,main h4,main h5,main h6,main p,main a,main span,main strong,main small,main li,main label,main figcaption')).forEach(function (el) {
-      if (!isAutoTextCandidate(el)) return;
+    Array.from(document.body.querySelectorAll('*')).forEach(function (el) {
+      if (!isAutoTextCandidate(el) || knownElements.has(el)) return;
       var selector = autoSelector(el);
       if (known[selector]) return;
       known[selector] = true;
-      items.push({ selector: selector, value: norm(el.innerText || el.textContent || '') });
+      items.push({ selector: selector, value: norm(el.innerText || el.textContent || ''), area: contentArea(el) });
+    });
+    document.querySelectorAll('body img').forEach(function (img) {
+      if (knownElements.has(img) || isDynamicRegion(img)) return;
+      if (img.closest('[data-cms-key],[data-cms-id],[data-cms-dynamic]')) return;
+      var selector = autoSelector(img);
+      if (known[selector]) return;
+      var url;
+      var source = img.currentSrc || img.getAttribute('src');
+      if (!source || !source.trim()) return;
+      try { url = new URL(source, location.origin); } catch (_) { return; }
+      if (url.origin !== location.origin) return;
+      known[selector] = true;
+      items.push({ selector: selector, value: img.alt || 'Ảnh', imageUrl: url.pathname, altText: img.alt || '', area: contentArea(img) });
+    });
+    document.querySelectorAll('body *').forEach(function (el) {
+      if (knownBackgrounds.has(el) || isDynamicRegion(el) || el.tagName === 'IMG') return;
+      if (el.closest('[data-cms-dynamic],.hero,.inner-hero,.cms-img-btn,.cms-hero-banner-bar,.cms-float-bar')) return;
+      var selector = autoSelector(el) + '::cms-background';
+      if (known[selector]) return;
+      var background = getComputedStyle(el).backgroundImage;
+      var match = /^url\(["']?(.*?)["']?\)$/.exec(background);
+      if (!match) return;
+      var url;
+      try { url = new URL(match[1], location.origin); } catch (_) { return; }
+      if (url.origin !== location.origin) return;
+      known[selector] = true;
+      items.push({ selector: selector, value: 'Ảnh nền', imageUrl: url.pathname, altText: '', area: contentArea(el) });
     });
     if (!items.length) return Promise.resolve(rows);
-    return fetch('/api/site-content/auto-discover', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pageKey: pageKey(), items: items }),
-    }).then(function () { return fetch('/api/site-content/fields?page=' + pageKey(), { cache: 'no-store' }).then(function (r) { return r.json(); }); }).then(function (data) { return data.rows || rows; }).catch(function () { return rows; });
+    var chain = Promise.resolve();
+    for (var start = 0; start < items.length; start += 300) {
+      (function (batch) {
+        chain = chain.then(function () {
+          return fetch('/api/site-content/auto-discover', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pageKey: pageKey(), items: batch }),
+          }).then(function (response) {
+            if (!response.ok) throw new Error('Không thể nhận diện nội dung (HTTP ' + response.status + ').');
+            return response.json();
+          }).then(function (result) {
+            if (!result.ok) throw new Error(result.error || 'Nhận diện nội dung thất bại.');
+          });
+        });
+      })(items.slice(start, start + 300));
+    }
+    return chain.then(function () {
+      return fetch('/api/site-content/fields?page=' + pageKey(), { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) throw new Error('Không thể tải các trường nội dung.');
+        return response.json();
+      });
+    }).then(function (data) { return data.rows || rows; });
   }
 
   function pageKey() {
-    var p = window.location.pathname.replace(/\/$/, '').replace(/^\/en/, '') || '/';
+    var p = window.location.pathname.replace(/\/$/, '').replace(/^\/en(?=\/|$)/, '') || '/';
     var map = {
       '/': 'home',
+      '/about': 'gioi-thieu',
+      '/news': 'tin-tuc',
+      '/products': 'san-pham',
+      '/contact': 'lien-he',
       '/gioi-thieu': 'gioi-thieu',
       '/tin-tuc': 'tin-tuc',
       '/san-pham': 'san-pham',
@@ -89,7 +205,7 @@
       '/giao-hang-va-thanh-toan': 'giao-hang-va-thanh-toan',
       '/doi-tra-va-bao-hanh': 'doi-tra-va-bao-hanh',
     };
-    return map[p] || 'home';
+    return map[p] || p.slice(1);
   }
 
   var LOCKED_SECTIONS = ['news', 'products'];
@@ -114,7 +230,7 @@
     styleEl = document.createElement('style');
     styleEl.textContent = [
       /* Bounding box when edit mode is active: clean green border, NO badges */
-      '.cms-edit-active [data-cms-id]{',
+      '.cms-edit-active [data-cms-id],.cms-edit-active [data-cms-background-id]{',
       '  position: relative !important;',
       '  outline: 2px solid #0f7040 !important;',
       '  outline-offset: 3px !important;',
@@ -267,8 +383,10 @@
   /* ── Cleanup ───────────────────────────────────────────────── */
   function cleanup() {
     annotated.forEach(function (item) {
+      if (item.events) item.events.abort();
       if (item.el) {
         item.el.removeAttribute('data-cms-id');
+        item.el.removeAttribute('data-cms-background-id');
         item.el.removeAttribute('contenteditable');
         item.el.removeAttribute('spellcheck');
         item.el.removeAttribute('title');
@@ -310,7 +428,8 @@
       el.setAttribute('spellcheck', 'false');
     }
     byId[row.id] = row;
-    var item = { el: el, row: row, origValue: getEditableText(el), isImg: false };
+    var events = new AbortController();
+    var item = { el: el, row: row, origValue: getEditableText(el), isImg: false, events: events };
     annotated.push(item);
 
     // On input: capture value in DB format
@@ -323,36 +442,48 @@
         type: 'gedeco-cms-dirty',
         count: Object.keys(pendingChanges).length,
       }, '*');
-    });
+    }, { signal: events.signal });
 
     // Prevent navigation if element is inside an <a>
     el.addEventListener('click', function (e) {
       e.stopPropagation();
       var anchor = el.closest('a');
       if (anchor || el.closest('label')) e.preventDefault();
-    }, true);
+    }, { capture: true, signal: events.signal });
     // Do not cancel mousedown/pointerdown here: contenteditable needs the
     // native focus/caret behavior. The click handler above prevents the
     // label's default control activation after the editor has received focus.
   }
 
   /* ── Mark Image Element ────────────────────────────────────── */
+  function applyImageUrl(img, url, altText) {
+    img.removeAttribute('srcset');
+    var picture = img.closest('picture');
+    if (picture) picture.querySelectorAll('source').forEach(function (source) {
+      source.removeAttribute('srcset');
+    });
+    img.src = url;
+    if (typeof altText === 'string') img.alt = altText;
+  }
   function markImgEl(img, row) {
-    if (!img || img.getAttribute('data-cms-id')) return;
+    if (!img) return;
+    var bindingAttribute = img.tagName === 'IMG' ? 'data-cms-id' : 'data-cms-background-id';
+    if (img.getAttribute(bindingAttribute)) return;
     var explicitKey = img.getAttribute('data-cms-key');
-    if (explicitKey && explicitKey !== row.sectionKey + '.' + row.fieldKey) return;
+    if (img.tagName === 'IMG' && explicitKey && explicitKey !== row.sectionKey + '.' + row.fieldKey) return;
     var locked = isLocked(row);
-    img.setAttribute('data-cms-id', row.id);
+    img.setAttribute(bindingAttribute, row.id);
     img.setAttribute('title', row.label || (row.sectionKey + '.' + row.fieldKey));
     if (locked) img.classList.add('cms-locked');
     byId[row.id] = row;
 
+    var events = new AbortController();
     var btn = null;
     if (!locked && img.parentElement) {
       btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cms-img-btn';
-      btn.innerHTML = '📷 Đổi ảnh';
+      btn.textContent = img.tagName === 'IMG' ? '📷 Đổi ảnh' : '📷 Đổi ảnh nền';
       btn.setAttribute('data-cms-target-id', row.id);
       
       var parentPos = window.getComputedStyle(img.parentElement).position;
@@ -368,13 +499,13 @@
       });
     }
 
-    img.addEventListener('click', function (e) {
+    if (img.tagName === 'IMG') img.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
       if (!locked) triggerMediaPicker(row);
-    });
+    }, { signal: events.signal });
 
-    var item = { el: img, row: row, origValue: img.src, isImg: true, btn: btn };
+    var item = { el: img, row: row, origValue: img.tagName === 'IMG' ? img.src : img.style.backgroundImage, isImg: img.tagName === 'IMG', isBanner: img.tagName !== 'IMG', btn: btn, events: events };
     annotated.push(item);
   }
 
@@ -471,8 +602,8 @@
   }
 
   /* ── Annotate ──────────────────────────────────────────────── */
-  function annotate(rows) {
-    cleanup();
+  function annotate(rows, incremental) {
+    if (!incremental) cleanup();
     injectStyles();
 
     // The redesigned product/news shells render their inner hero outside the
@@ -481,11 +612,17 @@
     // Scan the complete rendered document so every explicitly bound
     // data-cms-key is eligible for annotation, while still only touching
     // rows returned by the CMS API.
-    var allEls = Array.from(document.body.querySelectorAll('*'));
+    var explicitTargets = new Map();
+    document.querySelectorAll('[data-cms-key]').forEach(function (el) {
+      var key = el.getAttribute('data-cms-key');
+      if (!explicitTargets.has(key)) explicitTargets.set(key, el);
+    });
 
     // 1. Setup Hero Banners (background images)
-    setupHeroBanners(rows);
-    setupInnerHeroBanner(rows);
+    if (!incremental) {
+      setupHeroBanners(rows);
+      setupInnerHeroBanner(rows);
+    }
 
     // 2. Direct semantic mappings for high accuracy
     rows.forEach(function (row) {
@@ -495,10 +632,25 @@
       // checked before selector/value heuristics so duplicate text and DOM
       // changes cannot attach a row to the wrong element.
       var cmsKey = row.sectionKey + '.' + row.fieldKey;
-      var exact = row.autoSelector ? document.querySelector(row.autoSelector) : allEls.find(function (el) { return el.getAttribute('data-cms-key') === cmsKey; });
+      var exact = row.autoSelector ? resolveAutoTarget(row.autoSelector) : explicitTargets.get(cmsKey);
+      if (exact && isDynamicRegion(exact)) return;
       if (exact) {
+        var bindingAttribute = row.contentType === 'IMAGE' && exact.tagName !== 'IMG' ? 'data-cms-background-id' : 'data-cms-id';
+        if (exact.getAttribute(bindingAttribute)) return;
+        if (row.autoSelector && !pendingChanges[row.id]) {
+          if (row.contentType === 'IMAGE' && exact.tagName === 'IMG' && row.imageUrl) {
+            applyImageUrl(exact, row.imageUrl, row.altText || '');
+          } else if (row.contentType === 'IMAGE' && row.imageUrl) {
+            exact.style.backgroundImage = 'url(' + JSON.stringify(row.imageUrl) + ')';
+          } else if (row.contentType !== 'IMAGE' && exact.textContent !== row.value) {
+            var originalText = exact.textContent || '';
+            exact.textContent = exact.hasAttribute('data-cms-auto-text')
+              ? (originalText.match(/^\s*/)[0] || '') + row.value + (originalText.match(/\s*$/)[0] || '')
+              : row.value;
+          }
+        }
         if (row.contentType === 'IMAGE' || exact.tagName === 'IMG') {
-          markImgEl(exact.tagName === 'IMG' ? exact : exact.querySelector('img'), row);
+          markImgEl(row.autoSelector || exact.tagName === 'IMG' ? exact : exact.querySelector('img'), row);
         } else {
           markTextEl(exact, row);
         }
@@ -682,26 +834,18 @@
   function updateToolbar(noticeText) {
     if (!toolbarEl) createToolbar();
     var dirtyCount = Object.keys(pendingChanges).length;
-    var html = [
-      '<div class="cms-float-badge">',
-      isEditMode ? '● Đang sửa trực tiếp' : '○ Chế độ xem',
-      '</div>',
-      '<button type="button" class="cms-float-btn cms-float-toggle" id="cms-btn-toggle">',
-      isEditMode ? 'Tắt khung' : '✏️ Điều chỉnh',
-      '</button>',
-      '<button type="button" class="cms-float-btn cms-float-save" id="cms-btn-save"' + (dirtyCount === 0 ? ' disabled' : '') + '>',
-      dirtyCount > 0 ? '💾 Lưu thay đổi (' + dirtyCount + ')' : '💾 Lưu thay đổi',
-      '</button>',
-    ];
-
-    if (noticeText) {
-      html.push('<span class="cms-float-notice">' + noticeText + '</span>');
+    if (!toolbarEl.children.length) {
+      toolbarEl.innerHTML = '<div class="cms-float-badge"></div>' +
+        '<button type="button" class="cms-float-btn cms-float-toggle" id="cms-btn-toggle"></button>' +
+        '<button type="button" class="cms-float-btn cms-float-save" id="cms-btn-save"></button>' +
+        '<span class="cms-float-notice" role="status"></span>';
     }
-
-    toolbarEl.innerHTML = html.join('');
+    toolbarEl.querySelector('.cms-float-badge').textContent = isEditMode ? '● Đang sửa trực tiếp' : '○ Chế độ xem';
+    if (typeof noticeText === 'string') toolbarEl.querySelector('.cms-float-notice').textContent = noticeText;
 
     var toggleBtn = document.getElementById('cms-btn-toggle');
     if (toggleBtn) {
+      toggleBtn.textContent = isEditMode ? 'Tắt khung' : '✏️ Điều chỉnh';
       toggleBtn.onclick = function () {
         setEditMode(!isEditMode);
         window.parent.postMessage({ type: 'gedeco-cms-mode-changed', active: isEditMode }, '*');
@@ -710,6 +854,8 @@
 
     var saveBtn = document.getElementById('cms-btn-save');
     if (saveBtn) {
+      saveBtn.textContent = dirtyCount > 0 ? '💾 Lưu thay đổi (' + dirtyCount + ')' : '💾 Lưu thay đổi';
+      saveBtn.disabled = dirtyCount === 0 || saveInFlight;
       saveBtn.onclick = function () {
         saveChanges();
       };
@@ -717,9 +863,12 @@
   }
 
   /* ── Save Changes to API ───────────────────────────────────── */
+  var saveInFlight = false;
   function saveChanges() {
+    if (saveInFlight) return;
     var changes = Object.values(pendingChanges);
     if (!changes.length) return;
+    saveInFlight = true;
 
     updateToolbar('Đang lưu...');
     fetch('/api/site-content/inline-save', {
@@ -730,25 +879,35 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (res.ok) {
-          pendingChanges = {};
+          // Only acknowledge the submitted snapshot, preserving edits made
+          // while the request was in flight.
+          changes.forEach(function (change) {
+            if (JSON.stringify(pendingChanges[change.id]) === JSON.stringify(change)) delete pendingChanges[change.id];
+          });
           annotated.forEach(function (item) {
+            if (pendingChanges[item.row.id]) return;
             if (item.el) item.el.classList.remove('cms-dirty');
             if (item.btn) item.btn.classList.remove('cms-dirty');
           });
           updateToolbar('✅ Đã lưu thành công!');
-          setTimeout(function () { updateToolbar(); }, 2500);
-          window.parent.postMessage({ type: 'gedeco-cms-saved', count: res.savedCount }, '*');
+          setTimeout(function () { updateToolbar(''); }, 2500);
+          if (Object.keys(pendingChanges).length) {
+            window.parent.postMessage({ type: 'gedeco-cms-dirty', count: Object.keys(pendingChanges).length }, '*');
+          } else window.parent.postMessage({ type: 'gedeco-cms-saved', count: res.savedCount }, '*');
         } else {
           updateToolbar('❌ ' + (res.error || 'Lỗi lưu'));
+          window.parent.postMessage({ type: 'gedeco-cms-save-error', error: res.error || 'Lỗi lưu' }, location.origin);
         }
       })
       .catch(function () {
         updateToolbar('❌ Không thể lưu');
-      });
+        window.parent.postMessage({ type: 'gedeco-cms-save-error', error: 'Không thể lưu. Vui lòng thử lại.' }, location.origin);
+      }).finally(function () { saveInFlight = false; updateToolbar(); });
   }
 
   /* ── Parent Message Listener ───────────────────────────────── */
   window.addEventListener('message', function (e) {
+    if (e.source !== window.parent || e.origin !== location.origin) return;
     if (!e.data) return;
 
     if (e.data.type === 'gedeco-cms-toggle-mode') {
@@ -762,12 +921,12 @@
     if (e.data.type === 'gedeco-cms-media-picked' && e.data.id) {
       var rowId = e.data.id;
       var newUrl = e.data.url;
+      if (!byId[rowId] || typeof newUrl !== 'string') return;
 
       // 1. Regular <img> replacement
       var imgTarget = annotated.find(function (item) { return item.row.id === rowId && item.isImg; });
       if (imgTarget) {
-        imgTarget.el.src = newUrl;
-        if (e.data.altText) imgTarget.el.alt = e.data.altText;
+        applyImageUrl(imgTarget.el, newUrl, e.data.altText);
         imgTarget.el.classList.add('cms-dirty');
       }
 
@@ -801,19 +960,59 @@
   });
 
   /* ── Boot ──────────────────────────────────────────────────── */
+  var discoveryRows = [];
+  var discoveryBusy = false;
+  var discoveryTimer;
+  var discoveryObserver;
+  function scheduleDiscovery() {
+    clearTimeout(discoveryTimer);
+    discoveryTimer = setTimeout(function () {
+      if (discoveryBusy) { scheduleDiscovery(); return; }
+      discoveryBusy = true;
+      discoverAutoText(discoveryRows).then(function (rows) {
+        discoveryRows = rows;
+        annotate(rows, true);
+        observeDiscovery();
+      }).catch(function (error) {
+        updateToolbar('❌ ' + error.message);
+      }).finally(function () { discoveryBusy = false; });
+    }, 250);
+  }
+  function observeDiscovery() {
+    if (!discoveryObserver) discoveryObserver = new MutationObserver(function (records) {
+      var relevant = records.some(function (record) {
+        var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+        if (!target || isDynamicRegion(target) || target.closest('.cms-float-bar,.cms-hero-banner-bar,.cms-img-btn')) return false;
+        if (record.type === 'attributes') {
+          if (record.attributeName === 'style' || record.attributeName === 'class') {
+            return !target.hasAttribute('data-cms-background-id') && getComputedStyle(target).backgroundImage !== 'none';
+          }
+          return !target.hasAttribute('data-cms-id');
+        }
+        if (target.closest('[contenteditable]')) return false;
+        return record.type === 'characterData' || record.type === 'childList' && record.addedNodes.length > 0;
+      });
+      if (relevant) Promise.resolve().then(scheduleDiscovery);
+    });
+    discoveryObserver.observe(document.body, { childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'srcset', 'style', 'class'], subtree: true });
+  }
   function fetchAndAnnotate() {
     var pk = pageKey();
     fetch('/api/site-content/fields?page=' + pk, { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         var rows = data.rows || [];
-        discoverAutoText(rows).then(function (freshRows) {
+        return discoverAutoText(rows).then(function (freshRows) {
+          discoveryRows = freshRows;
           annotate(freshRows);
           createToolbar();
+          observeDiscovery();
           window.parent.postMessage({ type: 'gedeco-cms-ready', pageKey: pk, count: freshRows.length }, '*');
         });
       })
-      .catch(function () {
+      .catch(function (error) {
+        updateToolbar('❌ ' + (error.message || 'Không thể nhận diện nội dung.'));
+        observeDiscovery();
         window.parent.postMessage({ type: 'gedeco-cms-ready', pageKey: pk, count: 0 }, '*');
       });
   }

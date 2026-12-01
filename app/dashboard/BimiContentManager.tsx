@@ -162,16 +162,16 @@ export function BimiContentManager({
   return (
     <section className="bimi-content-manager">
       <div className="bimi-content-heading">
-        <small>CMS · BODY</small>
+        <small>CMS · NỘI DUNG</small>
         <h1>Quản lý page</h1>
         <p>
-          Click trực tiếp vào vùng text hoặc ảnh trên page frontend để tùy biến và quản lý page. Header/Footer không thuộc module này.
+          Click trực tiếp vào vùng text hoặc ảnh trên page frontend để tùy biến và quản lý page. Nội dung tĩnh ở đầu trang, thân trang và chân trang đều có thể chỉnh sửa; card sản phẩm và bài viết được quản lý ở module riêng.
         </p>
       </div>
       <section className="bimi-content-panel bimi-body-customizer">
-        <h2>{page.name} · Body frontend</h2>
+        <h2>{page.name} · Nội dung trang</h2>
         <p>Chọn page, sau đó click đúng vùng cần chỉnh trong bản xem trước.</p>
-        <nav className="bimi-content-pages" aria-label="Các page trong Body">
+        <nav className="bimi-content-pages" aria-label="Các trang nội dung">
           {pages.map((item) => (
             <button
               key={item.pageKey}

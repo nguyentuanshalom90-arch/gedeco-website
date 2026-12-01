@@ -2,18 +2,20 @@ import { prisma } from "@/lib/prisma";
 import { dynamicSeed } from "@/lib/dashboard/site-content-seed";
 import { ensureSiteContentSeeded } from "@/lib/site-content-seeding";
 import { optimizedStaticMediaUrl } from "@/lib/static-media";
+import { contentPageScope } from "@/lib/dashboard/cms-scope";
 
 export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" = "vi") {
   await ensureSiteContentSeeded();
   const [page, allRows] = await Promise.all([
     prisma.siteContentPage.findUnique({ where: { pageKey } }),
-    prisma.siteDynamicContent.findMany({ where: { pageKey }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] }),
+    prisma.siteDynamicContent.findMany({ where: contentPageScope(pageKey), orderBy: [{ kind: "asc" }, { sortOrder: "asc" }] }),
   ]);
   const rows = allRows.filter((row) => row.isVisible);
   const existingKeys = new Set(allRows.map((row) => `${row.kind}.${row.sectionKey}.${row.fieldKey}`));
   const dynamicRows = rows.filter((row) => row.kind === "DYNAMIC");
   const staticRows = rows.filter((row) => row.kind === "STATIC");
-  let autoValues = Object.fromEntries(dynamicRows.filter((row) => row.autoSelector).map((row) => [row.autoSelector as string, row.value]));
+  let autoValues = Object.fromEntries(dynamicRows.filter((row) => row.autoSelector && row.contentType !== "IMAGE").map((row) => [row.autoSelector as string, row.value]));
+  const autoMedia = Object.fromEntries(dynamicRows.filter((row) => row.autoSelector && row.contentType === "IMAGE").map((row) => [row.autoSelector as string, { url: optimizedStaticMediaUrl(row.imageUrl || ""), altText: row.altText || "" }]));
   const values = Object.fromEntries(dynamicRows.map((row) => [`${row.sectionKey}.${row.fieldKey}`, row.value]));
   const media = Object.fromEntries(rows.filter((row) => row.imageUrl).map((row) => [`${row.kind === "STATIC" ? "static." : ""}${row.sectionKey}.${row.fieldKey}`, { url: optimizedStaticMediaUrl(row.imageUrl), altText: row.altText || "", caption: row.imageCaption || "" }]));
   for (const [seedPage, sectionKey, fieldKey, , value] of dynamicSeed) {
@@ -23,12 +25,12 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
   if (locale === "en") {
     const translatedKeys: string[] = [];
     const ids = [...dynamicRows.map((row) => row.id), ...staticRows.map((row) => row.id)];
-    const entries = ids.length ? await prisma.translationEntry.findMany({ where: { entityType: "SITE_CONTENT", locale: "en", entityId: { in: ids }, status: "TRANSLATED" } }) : [];
+    const entries = ids.length ? await prisma.translationEntry.findMany({ where: { entityType: "SITE_CONTENT", locale: "en", entityId: { in: ids }, OR: [{ status: "TRANSLATED" }, { manualOverride: true }] } }) : [];
     const byId = new Map(entries.map((entry) => [entry.entityId, entry]));
     for (const row of dynamicRows) {
       const payload = byId.get(row.id)?.payload;
       if (payload && typeof payload === "object" && typeof (payload as Record<string, unknown>).value === "string") { values[`${row.sectionKey}.${row.fieldKey}`] = (payload as Record<string, string>).value; translatedKeys.push(`${row.sectionKey}.${row.fieldKey}`); }
-      if (row.autoSelector) {
+      if (row.autoSelector && row.contentType !== "IMAGE") {
         if (payload && typeof payload === "object" && typeof (payload as Record<string, unknown>).value === "string") autoValues[row.autoSelector] = (payload as Record<string, string>).value;
         else delete autoValues[row.autoSelector];
       }
@@ -45,7 +47,12 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
       const key = `static.${row.sectionKey}.${row.fieldKey}`;
       if (payload && typeof payload === "object" && media[key]) media[key] = { ...media[key], altText: typeof (payload as Record<string, unknown>).altText === "string" ? (payload as Record<string, string>).altText : media[key].altText, caption: typeof (payload as Record<string, unknown>).imageCaption === "string" ? (payload as Record<string, string>).imageCaption : media[key].caption };
     }
-    return { page: page ? { ...page, h1: typeof firstPayload?.h1 === "string" && firstPayload.h1 ? firstPayload.h1 : page.h1, metaTitle: typeof firstPayload?.metaTitle === "string" && firstPayload.metaTitle ? firstPayload.metaTitle : page.metaTitle, metaDescription: typeof firstPayload?.metaDescription === "string" && firstPayload.metaDescription ? firstPayload.metaDescription : page.metaDescription } : page, values, staticValues, autoValues, media, translatedKeys };
+    for (const row of dynamicRows) {
+      if (!row.autoSelector || row.contentType !== "IMAGE") continue;
+      const asset = media[`${row.sectionKey}.${row.fieldKey}`];
+      if (asset) autoMedia[row.autoSelector] = { url: asset.url, altText: asset.altText };
+    }
+    return { page: page ? { ...page, h1: typeof firstPayload?.h1 === "string" && firstPayload.h1 ? firstPayload.h1 : page.h1, metaTitle: typeof firstPayload?.metaTitle === "string" && firstPayload.metaTitle ? firstPayload.metaTitle : page.metaTitle, metaDescription: typeof firstPayload?.metaDescription === "string" && firstPayload.metaDescription ? firstPayload.metaDescription : page.metaDescription } : page, values, staticValues, autoValues, autoMedia, media, translatedKeys };
   }
   return {
     page,
@@ -53,6 +60,7 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
     staticValues: Object.fromEntries(staticRows.map((row) => [`${row.sectionKey}.${row.fieldKey}`, row.value])),
     media,
     autoValues,
-    translatedKeys: [],
+    autoMedia,
+    translatedKeys: [] as string[],
   };
 }

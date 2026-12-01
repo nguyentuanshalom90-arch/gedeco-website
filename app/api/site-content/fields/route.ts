@@ -9,6 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { ensureSiteContentSeeded } from "@/lib/site-content-seeding";
 import { optimizedStaticMediaUrl } from "@/lib/static-media";
+import { contentPageScope } from "@/lib/dashboard/cms-scope";
 
 export async function GET(request: Request) {
   const pageKey = new URL(request.url).searchParams.get("page")?.trim();
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   await ensureSiteContentSeeded();
 
   const rows = await prisma.siteDynamicContent.findMany({
-    where: { pageKey, isVisible: true },
+    where: { ...contentPageScope(pageKey), isVisible: true },
     orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
     select: {
       id: true,

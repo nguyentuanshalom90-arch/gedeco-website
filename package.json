@@ -21,6 +21,7 @@
     "test:dashboard-actions": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-dashboard-action-security.mjs",
     "test:all": "npm run test:media && npm run test:news && npm run test:products && npm run test:chrome && npm run test:seo && npm run test:dashboard && npm run test:dashboard-actions && npm run test:static-webp && npm run check:cms-sync",
     "check:cms-sync": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-cms-frontend-sync.mjs",
+    "test:cms": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-cms-route-regression.mjs && node scripts/test-cms-identity.mjs && node scripts/test-cms-discovery-regression.mjs && node scripts/test-cms-public-runtime.mjs",
     "media:static-webp": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-static-webp.mjs",
     "test:static-webp": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-static-webp-regression.mjs",
     "verify:production": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-production-config.mjs"
@@ -47,6 +48,7 @@
     "@types/sanitize-html": "^2.16.2",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29",
+    "jsdom": "^29.1.1",
     "prisma": "7.10.1",
     "typescript": "^5.8.0"
   },

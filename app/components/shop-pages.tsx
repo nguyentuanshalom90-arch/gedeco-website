@@ -398,6 +398,7 @@ export function ShopProductCard({
     : `/san-pham/${categorySlug}/${productSlug}`;
   return (
     <article
+      data-cms-dynamic="product"
       className={`shop-product-card ${className}`.trim()}
       onMouseEnter={onMouseEnter}
       onFocus={onFocus}

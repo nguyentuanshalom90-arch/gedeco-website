@@ -99,6 +99,7 @@ const BimiFrontendPreviewInner = forwardRef<BimiFrontendPreviewHandle, Props>(
 
     /* ── Message communication with iframe ──────────────────── */
     const handleMessage = useCallback((event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== window.location.origin) return;
       if (!event.data) return;
 
       if (event.data.type === "gedeco-cms-ready") {
@@ -107,6 +108,11 @@ const BimiFrontendPreviewInner = forwardRef<BimiFrontendPreviewHandle, Props>(
 
       if (event.data.type === "gedeco-cms-dirty") {
         setDirtyCount(event.data.count || 0);
+      }
+
+      if (event.data.type === "gedeco-cms-save-error") {
+        setSaving(false);
+        setToast({ msg: typeof event.data.error === "string" ? event.data.error : "Không thể lưu. Vui lòng thử lại.", type: "err" });
       }
 
       if (event.data.type === "gedeco-cms-pick-media") {
@@ -370,7 +376,7 @@ const BimiFrontendPreviewInner = forwardRef<BimiFrontendPreviewHandle, Props>(
         {/* ── Toolbar Header ── */}
         <div className="bimi-fp-toolbar">
           <div className="bimi-fp-title-area">
-            <small>BODY · TRÌNH TÙY BIẾN TRỰC QUAN</small>
+            <small>TRÌNH TÙY BIẾN TRỰC QUAN</small>
             <h3>{pageName} · Chỉnh sửa trực tiếp</h3>
             <p>
               Bấm &quot;Điều chỉnh&quot; để hiện khung xanh: click trực tiếp vào text để gõ sửa, click vào ảnh để thay ảnh.
