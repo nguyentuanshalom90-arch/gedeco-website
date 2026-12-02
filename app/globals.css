@@ -1151,3 +1151,43 @@ body{overflow-x:clip}
 main .quick-contact-grid>a>span:not(.chat-badge),
 main .quick-contact-grid>a>span:not(.chat-badge) b,
 main .quick-contact-grid>a>span:not(.chat-badge) span { font-size:16px!important; }
+
+/* Keep every public page hero aligned with the homepage hero geometry. */
+:root {
+  --site-hero-height: 590px;
+  --site-hero-height-tablet: 401px;
+  --site-hero-height-mobile: 220px;
+}
+
+.inner-hero,
+.article-hero {
+  min-height: var(--site-hero-height);
+}
+
+.site-page-hero .site-page-container {
+  min-height: var(--site-hero-height);
+}
+
+@media (max-width: 640px) {
+  .inner-hero,
+  .article-hero {
+    min-height: var(--site-hero-height-mobile);
+  }
+
+  .site-page-hero .site-page-container,
+  .site-page-hero.has-image .site-page-container {
+    min-height: var(--site-hero-height-mobile);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1100px) {
+  .inner-hero,
+  .article-hero {
+    min-height: var(--site-hero-height-tablet);
+  }
+
+  .site-page-hero .site-page-container,
+  .site-page-hero.has-image .site-page-container {
+    min-height: var(--site-hero-height-tablet);
+  }
+}
