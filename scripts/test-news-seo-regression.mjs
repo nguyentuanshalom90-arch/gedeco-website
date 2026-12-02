@@ -107,7 +107,7 @@ try {
       slug: `qa-seo-article-${suffix}`,
       category: category.name,
       categoryId: category.id,
-      excerpt: "QA excerpt for SEO regression.",
+      excerpt: '<span style="font-size:18px"><span style="font-family:Arial">QA excerpt for SEO regression.</span></span>',
       content: "## QA regression content\nContent with **strong emphasis**.\n![QA inline image](/assets/news-1-derivative.png \"QA inline caption\")\n- First QA item\n- Second QA item\n[Contact](/lien-he)",
       imageUrl: "/assets/news-1-derivative.png",
       imageAlt: "QA news image",
@@ -169,9 +169,10 @@ try {
   qaRedirectSource = `/tin-tuc/qa-old-${suffix}`;
   await prisma.urlRedirect.create({ data: { sourcePath: qaRedirectSource, destinationPath: `/tin-tuc/${article.slug}` } });
 
-  const [viArticle, enArticle, viCategory, enCategory, sitemap, legacyArticle] = await Promise.all([
+  const [viArticle, enArticle, viListing, viCategory, enCategory, sitemap, legacyArticle] = await Promise.all([
     fetch(`${baseUrl}/tin-tuc/${article.slug}`, { cache: "no-store" }),
     fetch(`${baseUrl}/en/news/${enSlug}`, { cache: "no-store" }),
+    fetch(`${baseUrl}/tin-tuc`, { cache: "no-store" }),
     fetch(`${baseUrl}/tin-tuc/danh-muc/${category.slug}`, { cache: "no-store" }),
     fetch(`${baseUrl}/en/news/category/${category.slugEn}`, { cache: "no-store" }),
     fetch(`${baseUrl}/sitemap.xml`, { cache: "no-store" }),
@@ -179,13 +180,14 @@ try {
   ]);
   assert.equal(viArticle.status, 200);
   assert.equal(enArticle.status, 200);
+  assert.equal(viListing.status, 200);
   assert.equal(viCategory.status, 200);
   assert.equal(enCategory.status, 200);
   assert.equal(sitemap.status, 200);
   assert.equal(legacyArticle.status, 308, "Slug bài viết cũ phải redirect 308.");
   assert((legacyArticle.headers.get("location") || "").endsWith(`/tin-tuc/${article.slug}`), "Redirect bài viết sai đích.");
-  const [viArticleHtml, enArticleHtml, viCategoryHtml, enCategoryHtml, sitemapXml] = await Promise.all([
-    viArticle.text(), enArticle.text(), viCategory.text(), enCategory.text(), sitemap.text(),
+  const [viArticleHtml, enArticleHtml, viListingHtml, viCategoryHtml, enCategoryHtml, sitemapXml] = await Promise.all([
+    viArticle.text(), enArticle.text(), viListing.text(), viCategory.text(), enCategory.text(), sitemap.text(),
   ]);
   assert(viArticleHtml.includes(`/en/news/${enSlug}`), "Bài VI thiếu hreflang English khi translation đã TRANSLATED.");
   assert(viArticleHtml.includes("<strong>strong emphasis</strong>"), "Renderer VI thiếu strong Markdown.");
@@ -193,6 +195,8 @@ try {
   assert(viArticleHtml.includes('href="/lien-he"'), "Renderer VI thiếu liên kết nội bộ.");
   assert(enArticleHtml.includes("QA EN image caption"), "Trang bài English thiếu caption đã dịch.");
   assert(enArticleHtml.includes("QA English inline caption"), "Renderer English thiếu caption ảnh inline.");
+  assert(!viListingHtml.includes("&lt;span"), "Danh sách tin tức không được hiển thị literal HTML tag trong mô tả ngắn.");
+  assert(viListingHtml.includes("QA excerpt for SEO regression."), "Danh sách tin tức phải hiển thị nội dung mô tả đã render.");
   assert(viCategoryHtml.includes(`/en/news/category/${category.slugEn}`), "Danh mục VI thiếu hreflang English.");
   assert(viCategoryHtml.includes("QA VI image caption"), "Danh mục VI thiếu caption ảnh bài viết.");
   assert(enCategoryHtml.includes("QA EN image caption"), "Danh mục English thiếu caption ảnh bài viết.");

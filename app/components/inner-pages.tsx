@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ContactActions } from "./contact-actions";
 import { LanguageSwitcher } from "./language-switcher";
+import { sanitizeProductHtml } from "@/lib/sanitize-product-html";
 
 export type InnerIcon =
   | "globe"
@@ -903,7 +904,12 @@ export function NewsCard({
         {category} <span>{date}</span>
       </small>
       <h3>{title}</h3>
-      {excerpt && <p>{excerpt}</p>}
+      {excerpt ? (
+        <div
+          className="news-card-excerpt"
+          dangerouslySetInnerHTML={{ __html: sanitizeProductHtml(excerpt) }}
+        />
+      ) : null}
       <a href={href} data-cms-key={readLabelCmsKey}>
         {readLabel} <Icon name="arrow" />
       </a>
