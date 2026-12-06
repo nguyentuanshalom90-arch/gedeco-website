@@ -7,6 +7,7 @@ import { requireDashboardSession } from "./auth";
 import { validateOfficialCanonical } from "./canonical-url";
 import { validateManagedMediaUrl } from "./media-url";
 import type { ProductCategoryInput, ProductCategoryListItem } from "./product-category-types";
+import { translateAutomatically } from "@/lib/translation-service";
 
 function slugify(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
@@ -50,21 +51,29 @@ export async function listProductCategories(): Promise<ProductCategoryListItem[]
 export async function saveProductCategory(input: ProductCategoryInput) {
   await requireDashboardSession();
   const name = input.name.trim();
-  const nameEn = input.nameEn.trim();
   const slug = slugify(input.slug || name);
-  const slugEn = slugify(input.slugEn || nameEn);
-  if (!name || !nameEn || !slug || !slugEn) throw new Error("Danh mục cần đủ tên và slug tiếng Việt/English.");
-  if (input.imageUrl.trim() && (!input.imageAlt.trim() || !input.imageAltEn.trim())) throw new Error("Ảnh danh mục phải có alt text VI và EN.");
-  if (input.metaTitle.length > 65 || input.metaTitleEn.length > 65) throw new Error("SEO title không vượt quá 65 ký tự.");
-  if (input.metaDescription.length > 160 || input.metaDescriptionEn.length > 160) throw new Error("Meta description không vượt quá 160 ký tự.");
+  if (!name || !slug) throw new Error("Danh mục cần đủ tên và slug tiếng Việt.");
+  if (input.imageUrl.trim() && !input.imageAlt.trim()) throw new Error("Ảnh danh mục phải có alt text tiếng Việt.");
+  if (input.metaTitle.length > 65 || input.metaDescription.length > 160) throw new Error("SEO metadata tiếng Việt vượt quá giới hạn.");
+  const [nameEn, descriptionEn, imageAltEn, imageCaptionEn, metaTitleEn, metaDescriptionEn] = await Promise.all([
+    translateAutomatically(name),
+    translateAutomatically(input.description.trim()),
+    translateAutomatically(input.imageAlt.trim()),
+    translateAutomatically(input.imageCaption.trim()),
+    translateAutomatically((input.metaTitle || name).trim()),
+    translateAutomatically((input.metaDescription || input.description || name).trim()),
+  ]);
+  const slugEn = slugify(nameEn);
+  if (!nameEn || !slugEn) throw new Error("Không thể sinh bản dịch English cho danh mục.");
+  if (metaTitleEn.length > 65 || metaDescriptionEn.length > 160) throw new Error("SEO metadata English vượt quá giới hạn.");
   const duplicate = await prisma.productCategory.findFirst({ where: { OR: [{ slug }, { slugEn }], ...(input.id ? { NOT: { id: input.id } } : {}) }, select: { id: true } });
   if (duplicate) throw new Error("Slug danh mục đã tồn tại.");
   const data = {
     name, slug, nameEn, slugEn,
-    description: input.description.trim(), descriptionEn: input.descriptionEn.trim(),
-    imageUrl: validateManagedMediaUrl(input.imageUrl, "Ảnh danh mục") || "", imageAlt: input.imageAlt.trim(), imageCaption: input.imageCaption.trim(), imageAltEn: input.imageAltEn.trim(), imageCaptionEn: input.imageCaptionEn.trim(),
+    description: input.description.trim(), descriptionEn,
+    imageUrl: validateManagedMediaUrl(input.imageUrl, "Ảnh danh mục") || "", imageAlt: input.imageAlt.trim(), imageCaption: input.imageCaption.trim(), imageAltEn, imageCaptionEn,
     metaTitle: input.metaTitle.trim() || null, metaDescription: input.metaDescription.trim() || null,
-    metaTitleEn: input.metaTitleEn.trim() || null, metaDescriptionEn: input.metaDescriptionEn.trim() || null,
+    metaTitleEn: metaTitleEn || null, metaDescriptionEn: metaDescriptionEn || null,
     canonicalUrl: validateOfficialCanonical(input.canonicalUrl, { fieldLabel: "Canonical VI", pathPrefix: "/san-pham/" }),
     canonicalUrlEn: validateOfficialCanonical(input.canonicalUrlEn, { fieldLabel: "Canonical EN", pathPrefix: "/en/products/" }),
     robotsIndex: input.robotsIndex, robotsFollow: input.robotsFollow, isPublished: input.isPublished,

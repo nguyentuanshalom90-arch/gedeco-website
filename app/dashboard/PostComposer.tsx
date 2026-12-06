@@ -413,8 +413,8 @@ export function PostComposer() {
     setSaving(true);
     setError("");
     try {
-      const payload = mode === "english" ? { ...postRef.current, translationMode: "MANUAL" as const } : mode === "vietnamese" ? { ...postRef.current, translationMode: "AUTO" as const } : postRef.current;
-      const result = await savePost(payload, mode === "vietnamese" ? { preserveEnglish: true } : undefined);
+      const payload = { ...postRef.current, translationMode: "AUTO" as const };
+      const result = await savePost(payload);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -433,7 +433,7 @@ export function PostComposer() {
         result.post,
         ...current.filter((item) => item.id !== result.post.id),
       ]);
-      setMessage(mode === "vietnamese" ? "Đã lưu bài viết tiếng Việt; bản English hiện tại được giữ nguyên." : mode === "english" ? "Đã lưu bài viết English." : "Đã lưu toàn bộ thay đổi bài viết Việt và English.");
+      setMessage("Đã lưu bài viết tiếng Việt và đồng bộ English tự động.");
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Lưu bài viết thất bại.",

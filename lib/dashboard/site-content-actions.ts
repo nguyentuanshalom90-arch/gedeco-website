@@ -122,14 +122,7 @@ export async function saveSiteContent(kind: SiteContentKind, input: SiteContentI
   };
   const row = await prisma.siteDynamicContent.upsert({ where: { kind_pageKey_sectionKey_fieldKey: { kind: dbKind(kind), pageKey, sectionKey, fieldKey } }, update: data, create: data, include: { page: true } });
   const item = toItem({ ...row, page: page || row.page });
-  const manualEnglish = Boolean(input.englishLabel?.trim() && input.englishValue?.trim() && input.englishH1?.trim() && input.englishMetaTitle?.trim() && input.englishMetaDescription?.trim());
-  const translation = manualEnglish
-    ? await prisma.translationEntry.upsert({
-        where: { entityType_entityId_locale: { entityType: "SITE_CONTENT", entityId: item.id, locale: "en" } },
-        create: { entityType: "SITE_CONTENT", entityId: item.id, locale: "en", payload: { label: input.englishLabel!.trim(), value: input.englishValue, altText: input.englishAltText?.trim() || "", imageCaption: input.englishCaption?.trim() || "", h1: input.englishH1!.trim(), metaTitle: input.englishMetaTitle!.trim(), metaDescription: input.englishMetaDescription!.trim() }, sourceUpdatedAt: new Date(item.updatedAt), sourceHash: `manual-${item.updatedAt}`, status: "TRANSLATED", provider: "manual", manualOverride: true, translatedAt: new Date(), reviewedAt: new Date() },
-        update: { payload: { label: input.englishLabel!.trim(), value: input.englishValue, altText: input.englishAltText?.trim() || "", imageCaption: input.englishCaption?.trim() || "", h1: input.englishH1!.trim(), metaTitle: input.englishMetaTitle!.trim(), metaDescription: input.englishMetaDescription!.trim() }, sourceUpdatedAt: new Date(item.updatedAt), sourceHash: `manual-${item.updatedAt}`, status: "TRANSLATED", provider: "manual", manualOverride: true, errorMessage: null, translatedAt: new Date(), reviewedAt: new Date() },
-      })
-    : await syncSiteContentTranslation({ id: item.id, label: item.label, value: item.value, altText: item.altText, imageCaption: item.imageCaption, h1: item.h1, metaTitle: item.metaTitle, metaDescription: item.metaDescription, updatedAt: new Date(item.updatedAt) });
+  const translation = await syncSiteContentTranslation({ id: item.id, label: item.label, value: item.value, altText: item.altText, imageCaption: item.imageCaption, h1: item.h1, metaTitle: item.metaTitle, metaDescription: item.metaDescription, updatedAt: new Date(item.updatedAt) });
   revalidateContentRoutes(page.route);
   return { ok: true, item, translation: { status: translation.status, errorMessage: translation.errorMessage } };
 }

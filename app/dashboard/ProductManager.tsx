@@ -1414,13 +1414,13 @@ export function ProductManager() {
     setSaving(true); setError(""); setMessage("");
     try {
       const latestDraft = draftRef.current;
-      const payload = mode === "english" ? { ...latestDraft, translationMode: "MANUAL" as const } : mode === "vietnamese" ? { ...latestDraft, translationMode: "AUTO" as const } : latestDraft;
-      const result = await saveProduct(payload, { preserveEnglish: mode === "vietnamese" });
+      const payload = { ...latestDraft, translationMode: "AUTO" as const };
+      const result = await saveProduct(payload);
       setItems((current) => [result.product, ...current.filter((item) => item.id !== result.product.id)]);
       const savedDraft = cloneProductDraft(result.product);
       draftRef.current = savedDraft;
       setDraft(savedDraft);
-      setMessage(mode === "vietnamese" ? "Đã lưu sản phẩm tiếng Việt; bản English hiện tại được giữ nguyên." : mode === "english" ? "Đã lưu sản phẩm English." : `Đã lưu sản phẩm · English: ${result.translation.status === "TRANSLATED" ? "đã sinh" : result.translation.status === "FAILED" ? "dịch lỗi — bản cũ được giữ nguyên" : "cần rà soát"}.`);
+      setMessage(`Đã lưu sản phẩm tiếng Việt và đồng bộ English tự động · ${result.translation.status === "TRANSLATED" ? "đã sinh" : result.translation.status === "FAILED" ? "dịch lỗi — bản cũ được giữ nguyên" : "cần rà soát"}.`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Không thể lưu sản phẩm."); }
     finally { setSaving(false); }
   }

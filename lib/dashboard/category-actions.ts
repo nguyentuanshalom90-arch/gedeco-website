@@ -5,6 +5,7 @@ import type { CategoryInput, CategoryListItem } from "./category-types";
 import { requireDashboardSession } from "./auth";
 import { validateOfficialCanonical } from "./canonical-url";
 import { DashboardValidationError, dashboardActionError } from "./action-errors";
+import { translateAutomatically } from "@/lib/translation-service";
 
 function slugify(value: string) {
   const slug = value
@@ -63,7 +64,14 @@ export async function saveCategory(
     const name = input.name.trim();
     if (!name) throw new DashboardValidationError("Tên danh mục không được để trống.");
     const slug = slugify(input.slug || name);
-    const slugEn = input.slugEn.trim() ? slugify(input.slugEn) : null;
+    const [nameEn, descriptionEn, metaTitleEn, metaDescriptionEn] = await Promise.all([
+      translateAutomatically(name),
+      translateAutomatically(input.description.trim()),
+      translateAutomatically((input.metaTitle || name).trim()),
+      translateAutomatically((input.metaDescription || input.description || name).trim()),
+    ]);
+    const slugEn = nameEn.trim() ? slugify(nameEn) : null;
+    if (!slugEn) throw new DashboardValidationError("Không thể sinh bản dịch English cho danh mục.");
     const duplicate = await prisma.newsCategory.findFirst({
       where: {
         OR: [{ slug }, ...(slugEn ? [{ slugEn }] : [])],
@@ -75,13 +83,13 @@ export async function saveCategory(
       name,
       slug,
       description: input.description.trim() || null,
-      nameEn: input.nameEn.trim() || null,
+      nameEn,
       slugEn,
-      descriptionEn: input.descriptionEn.trim() || null,
+      descriptionEn: descriptionEn || null,
       metaTitle: input.metaTitle.trim() || null,
       metaDescription: input.metaDescription.trim() || null,
-      metaTitleEn: input.metaTitleEn.trim() || null,
-      metaDescriptionEn: input.metaDescriptionEn.trim() || null,
+      metaTitleEn: metaTitleEn || null,
+      metaDescriptionEn: metaDescriptionEn || null,
       canonicalUrl: validateOfficialCanonical(input.canonicalUrl, { fieldLabel: "Canonical danh mục tiếng Việt", pathPrefix: "/tin-tuc/danh-muc/" }),
       canonicalUrlEn: validateOfficialCanonical(input.canonicalUrlEn, { fieldLabel: "Canonical danh mục English", pathPrefix: "/en/news/category/" }),
       robotsIndex: input.robotsIndex,

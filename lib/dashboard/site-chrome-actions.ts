@@ -1,6 +1,5 @@
 "use server";
 
-import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { chromeSeed } from "./site-chrome-seed";
 import type { SiteChromeArea, SiteChromeInput, SiteChromeItem, SiteChromeKind } from "./site-chrome-types";
@@ -88,24 +87,9 @@ export async function saveSiteChrome(input: SiteChromeInput): Promise<{ ok: true
   };
   const saved = await prisma.$transaction(async (tx) => {
     const row = await tx.siteChromeContent.upsert({ where: { area_sectionKey_fieldKey: { area: input.area, sectionKey: data.sectionKey, fieldKey: data.fieldKey } }, update: data, create: data });
-    const previous = await tx.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "SITE_CHROME", entityId: row.id, locale: "en" } } });
-    if (input.translationMode !== "MANUAL") return { row, translation: previous };
-    if (!input.valueEn.trim() && input.value.trim()) throw new Error("Giá trị English không được để trống khi chọn tự nhập và duyệt.");
-    if (input.imageUrl.trim() && !input.altTextEn.trim()) throw new Error("Media phải có alt text English.");
-    const sourceHash = crypto.createHash("sha256").update(JSON.stringify({ label: row.label, value: row.value, altText: row.altText || "", imageCaption: row.imageCaption || "", h1: "", metaTitle: "", metaDescription: "" })).digest("hex");
-    const payload = { label: input.labelEn.trim() || input.label.trim(), value: input.valueEn, altText: input.altTextEn.trim(), imageCaption: input.imageCaptionEn.trim(), h1: "", metaTitle: "", metaDescription: "" };
-    const translation = await tx.translationEntry.upsert({
-      where: { entityType_entityId_locale: { entityType: "SITE_CHROME", entityId: row.id, locale: "en" } },
-      create: { entityType: "SITE_CHROME", entityId: row.id, locale: "en", payload, sourceUpdatedAt: row.updatedAt, sourceHash, status: "TRANSLATED", provider: "manual", manualOverride: true, translatedAt: new Date(), reviewedAt: new Date() },
-      update: { payload, sourceUpdatedAt: row.updatedAt, sourceHash, status: "TRANSLATED", provider: "manual", manualOverride: true, errorMessage: null, translatedAt: new Date(), reviewedAt: new Date() },
-    });
-    return { row, translation };
+    return { row };
   });
-  let translation = saved.translation;
-  if (input.translationMode !== "MANUAL") {
-    if (translation?.manualOverride) await prisma.translationEntry.update({ where: { id: translation.id }, data: { manualOverride: false } });
-    translation = await syncSiteChromeTranslation({ id: saved.row.id, label: saved.row.label, value: saved.row.value, altText: saved.row.altText || "", imageCaption: saved.row.imageCaption || "", updatedAt: saved.row.updatedAt });
-  }
+  const translation = await syncSiteChromeTranslation({ id: saved.row.id, label: saved.row.label, value: saved.row.value, altText: saved.row.altText || "", imageCaption: saved.row.imageCaption || "", updatedAt: saved.row.updatedAt });
   const item = toItem(saved.row, translation || undefined);
   return { ok: true, item, translation: { status: translation?.status || "PENDING", errorMessage: translation?.errorMessage || null } };
 }

@@ -173,6 +173,10 @@ async function translateText(text: string, config: TranslationProviderConfig) {
   return translated;
 }
 
+export async function translateAutomatically(text: string) {
+  return translateText(text, getProviderConfig());
+}
+
 async function translateMany(texts: string[], config: TranslationProviderConfig, concurrency = 3) {
   const results = new Array<string>(texts.length);
   let nextIndex = 0;
@@ -295,7 +299,6 @@ async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_C
   const sourceHash = hashSource({ label: source.label, value: source.value, altText: source.altText || "", imageCaption: source.imageCaption || "", h1: source.h1 || "", metaTitle: source.metaTitle || "", metaDescription: source.metaDescription || "" });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType, entityId: source.id, locale: "en" } } });
   if (current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
-  if (current?.manualOverride) return prisma.translationEntry.update({ where: { id: current.id }, data: { sourceUpdatedAt: source.updatedAt, sourceHash, status: "NEEDS_REVIEW", errorMessage: null } });
   try {
     const config = getProviderConfig();
     const [label, value, altText, imageCaption, h1, metaTitle, metaDescription] = await Promise.all([
@@ -310,7 +313,7 @@ async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_C
     return prisma.translationEntry.upsert({
       where: { entityType_entityId_locale: { entityType, entityId: source.id, locale: "en" } },
       create: { entityType, entityId: source.id, locale: "en", payload: { label, value, altText, imageCaption, h1, metaTitle, metaDescription }, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: config.provider, translatedAt: new Date() },
-      update: { payload: { label, value, altText, imageCaption, h1, metaTitle, metaDescription }, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: config.provider, errorMessage: null, translatedAt: new Date() },
+      update: { payload: { label, value, altText, imageCaption, h1, metaTitle, metaDescription }, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: config.provider, manualOverride: false, errorMessage: null, translatedAt: new Date() },
     });
   } catch (error) {
     return saveFailure(entityType, source.id, source.updatedAt, sourceHash, error instanceof Error ? error.message : "Unknown translation error.");
@@ -333,13 +336,12 @@ export async function syncProductTranslation(source: ProductSource, options?: { 
   const hasSummaryTranslation = !source.summaryHtml.trim() || (typeof currentPayload.summaryHtml === "string" && currentPayload.summaryHtml.trim().length > 0);
   const hasContentTranslation = !source.contentHtml.trim() || (typeof currentPayload.contentHtml === "string" && currentPayload.contentHtml.trim().length > 0);
   if (!force && current?.sourceHash === sourceHash && current.status === "TRANSLATED" && hasSummaryTranslation && hasContentTranslation) return current;
-  if (!force && current?.manualOverride) return prisma.translationEntry.update({ where: { id: current.id }, data: { sourceUpdatedAt: source.updatedAt, sourceHash, status: "NEEDS_REVIEW", errorMessage: null } });
   try {
     const translated = await translateProduct(source);
     return prisma.translationEntry.upsert({
       where: { entityType_entityId_locale: { entityType: "PRODUCT", entityId: source.id, locale: "en" } },
       create: { entityType: "PRODUCT", entityId: source.id, locale: "en", slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, translatedAt: new Date() },
-      update: { slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, errorMessage: null, translatedAt: new Date() },
+      update: { slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, manualOverride: false, errorMessage: null, translatedAt: new Date() },
     });
   } catch (error) {
     return saveFailure("PRODUCT", source.id, source.updatedAt, sourceHash, error instanceof Error ? error.message : "Unknown translation error.");
@@ -351,13 +353,12 @@ export async function syncArticleTranslation(source: ArticleSource, options?: { 
   const sourceHash = hashSource({ title: source.title, category: source.category, excerpt: source.excerpt, content: source.content, imageAlt: source.imageAlt, imageCaption: source.imageCaption, ogImageAlt: source.ogImageAlt, tags: source.tags, metaTitle: source.metaTitle, metaDescription: source.metaDescription, focusKeyword: source.focusKeyword });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "NEWS_ARTICLE", entityId: source.id, locale: "en" } } });
   if (!force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
-  if (!force && current?.manualOverride) return prisma.translationEntry.update({ where: { id: current.id }, data: { sourceUpdatedAt: source.updatedAt, sourceHash, status: "NEEDS_REVIEW", errorMessage: null } });
   try {
     const translated = await translateArticle(source);
     return prisma.translationEntry.upsert({
       where: { entityType_entityId_locale: { entityType: "NEWS_ARTICLE", entityId: source.id, locale: "en" } },
       create: { entityType: "NEWS_ARTICLE", entityId: source.id, locale: "en", slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, translatedAt: new Date() },
-      update: { slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, errorMessage: null, translatedAt: new Date() },
+      update: { slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, manualOverride: false, errorMessage: null, translatedAt: new Date() },
     });
   } catch (error) {
     return saveFailure("NEWS_ARTICLE", source.id, source.updatedAt, sourceHash, error instanceof Error ? error.message : "Unknown translation error.");
@@ -392,13 +393,12 @@ export async function syncSitePageTranslation(source: SitePageSource) {
   const sourceHash = hashSource({ slug: source.slug, title: source.title, excerpt: source.excerpt, sections: source.sections, metaTitle: source.metaTitle, metaDescription: source.metaDescription });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "SITE_PAGE", entityId: source.id, locale: "en" } } });
   if (current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
-  if (current?.manualOverride) return prisma.translationEntry.update({ where: { id: current.id }, data: { sourceUpdatedAt: source.updatedAt, sourceHash, status: "NEEDS_REVIEW", errorMessage: null } });
   try {
     const translated = await translateSitePage(source);
     return prisma.translationEntry.upsert({
       where: { entityType_entityId_locale: { entityType: "SITE_PAGE", entityId: source.id, locale: "en" } },
       create: { entityType: "SITE_PAGE", entityId: source.id, locale: "en", slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, translatedAt: new Date() },
-      update: { slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, errorMessage: null, translatedAt: new Date() },
+      update: { slug: translated.slug, payload: translated.payload, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: translated.provider, manualOverride: false, errorMessage: null, translatedAt: new Date() },
     });
   } catch (error) {
     return saveFailure("SITE_PAGE", source.id, source.updatedAt, sourceHash, error instanceof Error ? error.message : "Unknown translation error.");
