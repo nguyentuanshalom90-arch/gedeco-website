@@ -264,6 +264,26 @@ export async function translateArticle(source: ArticleSource) {
 type TranslationEntityType = "PRODUCT" | "NEWS_ARTICLE" | "SITE_PAGE" | "SITE_CONTENT" | "SITE_CHROME";
 
 async function saveFailure(entityType: TranslationEntityType, entityId: string, sourceUpdatedAt: Date, sourceHash: string, errorMessage: string) {
+  const current = await prisma.translationEntry.findUnique({
+    where: { entityType_entityId_locale: { entityType, entityId, locale: "en" } },
+  });
+  const hasUsablePreviousTranslation = Boolean(
+    current?.slug &&
+      current.payload &&
+      typeof current.payload === "object" &&
+      Object.keys(current.payload as Record<string, unknown>).length > 0,
+  );
+  if (hasUsablePreviousTranslation) {
+    // Keep the last known-good English page public when a refresh fails. The
+    // old sourceHash is intentionally retained so a later save retries.
+    return prisma.translationEntry.update({
+      where: { id: current!.id },
+      data: {
+        status: "TRANSLATED",
+        errorMessage: `Automatic translation refresh failed; previous translation retained. ${errorMessage}`,
+      },
+    });
+  }
   return prisma.translationEntry.upsert({
     where: { entityType_entityId_locale: { entityType, entityId, locale: "en" } },
     create: { entityType, entityId, locale: "en", payload: {}, sourceUpdatedAt, sourceHash, status: "FAILED", errorMessage },
