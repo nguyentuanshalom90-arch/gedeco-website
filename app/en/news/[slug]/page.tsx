@@ -55,7 +55,6 @@ export default async function EnglishArticlePage({ params }: { params: Promise<{
       <ArticleContent content={article.content} emptyText="This article is being updated." />
       {article.tags.length > 0 && <div className="article-tags"><strong>Keywords:</strong>{article.tags.map((tag) => <a key={tag} href={`/en/news?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>}
     </div><aside className="article-side"><div className="side-box"><h3>Related articles</h3>{related.map((item) => <a className="article-related-item" key={item.source.id} href={`/en/news/${item.slug}`}><img src={optimizedStaticMediaUrl(item.source.imageUrl) || "/assets/news-1.optimized.webp"} alt={item.imageAlt} /><span><b>{item.title}</b><small>{(item.source.publishedAt || item.source.scheduledAt || item.source.createdAt).toLocaleDateString("en-GB")}</small></span></a>)}</div></aside></div>
-      <div className="container article-nav"><Link href="/en/news">← <span>News</span><b>Back to all articles</b></Link><a href={vi}><span>Vietnamese version</span><b>Đọc bản tiếng Việt</b> →</a></div>
     </article>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
   </InnerPage>;

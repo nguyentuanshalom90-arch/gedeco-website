@@ -208,7 +208,6 @@ export default async function CmsArticlePage({
             </div>
           </aside>
         </div>
-        <div className="container article-nav"><Link href="/tin-tuc">← <span>Bài viết trước</span><b>Trở lại danh sách tin tức</b></Link><Link href="/tin-tuc"> <span>Bài viết tiếp theo</span><b>Xem thêm bài viết mới</b> →</Link></div>
       </article>
       <script
         type="application/ld+json"
