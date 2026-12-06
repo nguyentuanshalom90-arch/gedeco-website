@@ -116,22 +116,27 @@ async function translateText(text: string, config: TranslationProviderConfig) {
     url.searchParams.set("dt", "t");
     url.searchParams.set("format", "text");
     url.searchParams.set("q", text);
+    let lastError = "Google Translation không phản hồi.";
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
-      if (response.ok) {
-        const payload = await response.json() as unknown;
-        const translated = Array.isArray(payload) && Array.isArray(payload[0])
-          ? payload[0].filter((part): part is unknown[] => Array.isArray(part)).map((part) => typeof part[0] === "string" ? part[0] : "").join("")
-          : "";
-        if (!translated.trim()) throw new Error("Google Translation không trả về bản dịch English.");
-        return translated;
+      try {
+        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+        if (response.ok) {
+          const payload = await response.json() as unknown;
+          const translated = Array.isArray(payload) && Array.isArray(payload[0])
+            ? payload[0].filter((part): part is unknown[] => Array.isArray(part)).map((part) => typeof part[0] === "string" ? part[0] : "").join("")
+            : "";
+          if (!translated.trim()) throw new Error("Google Translation không trả về bản dịch English.");
+          return translated;
+        }
+        lastError = `Google Translation trả về ${response.status}.`;
+        if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 3) throw new Error(lastError);
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : "Google Translation gặp lỗi mạng.";
+        if (attempt === 3) throw new Error(lastError);
       }
-      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 3) {
-        throw new Error(`Google Translation trả về ${response.status}.`);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
     }
-    return text;
+    throw new Error(lastError);
   }
   if (config.provider === "google-cloud-translation") {
     const response = await fetch(`${config.baseUrl}?key=${encodeURIComponent(config.key || "")}`, {
@@ -162,6 +167,21 @@ async function translateText(text: string, config: TranslationProviderConfig) {
   const translated = payload.translatedText?.trim();
   if (!translated) throw new Error("LibreTranslate không trả về bản dịch English.");
   return translated;
+}
+
+async function translateMany(texts: string[], config: TranslationProviderConfig, concurrency = 3) {
+  const results = new Array<string>(texts.length);
+  let nextIndex = 0;
+  async function worker() {
+    while (true) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= texts.length) return;
+      results[index] = await translateText(texts[index], config);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, texts.length) }, () => worker()));
+  return results;
 }
 
 async function translateHtml(html: string, config: TranslationProviderConfig) {
@@ -221,19 +241,19 @@ export async function translateProduct(source: ProductSource) {
 
 export async function translateArticle(source: ArticleSource) {
   const config = getProviderConfig();
-  const [title, category, excerpt, content, imageAlt, imageCaption, ogImageAlt, metaTitle, metaDescription, focusKeyword] = await Promise.all([
-    translateText(source.title, config),
-    translateText(source.category, config),
-    translateText(source.excerpt || "", config),
-    translateHtml(source.content || "", config),
-    translateText(source.imageAlt || source.title, config),
-    translateText(source.imageCaption || "", config),
-    translateText(source.ogImageAlt || source.imageAlt || source.title, config),
-    translateText(source.metaTitle || source.title, config),
-    translateText(source.metaDescription || source.excerpt || "", config),
-    translateText(source.focusKeyword || "", config),
-  ]);
-  const tags = await Promise.all(source.tags.map((tag) => translateText(tag, config)));
+  const [title, category, excerpt, imageAlt, imageCaption, ogImageAlt, metaTitle, metaDescription, focusKeyword] = await translateMany([
+    source.title,
+    source.category,
+    source.excerpt || "",
+    source.imageAlt || source.title,
+    source.imageCaption || "",
+    source.ogImageAlt || source.imageAlt || source.title,
+    source.metaTitle || source.title,
+    source.metaDescription || source.excerpt || "",
+    source.focusKeyword || "",
+  ], config);
+  const content = await translateHtml(source.content || "", config);
+  const tags = await translateMany(source.tags, config);
   return { provider: config.provider, payload: { title, category, excerpt, content, imageAlt, imageCaption, ogImageAlt, metaTitle, metaDescription, focusKeyword, tags: JSON.stringify(tags) }, slug: slugify(title) };
 }
 
