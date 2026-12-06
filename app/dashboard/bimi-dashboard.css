@@ -2678,6 +2678,11 @@ body.dashboard-page-active {
 .lw.vimigo .product-locale-section-english { border-color: #d8d2ef; box-shadow: 0 8px 24px rgba(36,20,104,.08); }
 .lw.vimigo .post-locale-media-card { margin-top: 16px; }
 .lw.vimigo .cms-english-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; align-items: start; }
+.lw.vimigo .cms-english-auto-only { pointer-events: none; user-select: none; opacity: .82; }
+.lw.vimigo .cms-english-editor,
+.lw.vimigo .post-locale-save-english,
+.lw.vimigo .product-locale-section-english,
+.lw.vimigo .product-locale-save-english { display: none !important; }
 .lw.vimigo .cms-english-fields > .site-content-form-grid,
 .lw.vimigo .cms-english-fields > .cms-seo-grid,
 .lw.vimigo .cms-english-fields > .cms-help { grid-column: 1; min-width: 0; }

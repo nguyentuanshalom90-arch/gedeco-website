@@ -82,6 +82,10 @@ function slugify(value: string) {
     .slice(0, 120);
 }
 
+function limitSeoText(value: string, maxLength: number) {
+  return value.trim().slice(0, maxLength).trim();
+}
+
 type TranslationProviderConfig = {
   provider: "libretranslate" | "google-cloud-translation" | "google-gtx";
   baseUrl: string;
@@ -224,8 +228,8 @@ export async function translateProduct(source: ProductSource) {
   const shipperImageAlt = await translateText(source.shipperImageAlt, config);
   const shipperImageCaption = await translateText(source.shipperImageCaption, config);
   const ogImageAlt = await translateText(source.ogImageAlt, config);
-  const metaTitle = await translateText(source.metaTitle || source.title, config);
-  const metaDescription = await translateText(source.metaDescription || source.description, config);
+  const metaTitle = limitSeoText(await translateText(source.metaTitle || source.title, config), 65);
+  const metaDescription = limitSeoText(await translateText(source.metaDescription || source.description, config), 160);
   const translatedCategory = source.categoryNameEn.trim() ? source.categoryNameEn.trim() : await translateText(source.categoryName, config);
   const galleryPairs: Array<readonly [string, string]> = [];
   for (const item of source.gallery) {
@@ -254,7 +258,7 @@ export async function translateArticle(source: ArticleSource) {
   ], config);
   const content = await translateHtml(source.content || "", config);
   const tags = await translateMany(source.tags, config);
-  return { provider: config.provider, payload: { title, category, excerpt, content, imageAlt, imageCaption, ogImageAlt, metaTitle, metaDescription, focusKeyword, tags: JSON.stringify(tags) }, slug: slugify(title) };
+  return { provider: config.provider, payload: { title, category, excerpt, content, imageAlt, imageCaption, ogImageAlt, metaTitle: limitSeoText(metaTitle, 65), metaDescription: limitSeoText(metaDescription, 160), focusKeyword, tags: JSON.stringify(tags) }, slug: slugify(title) };
 }
 
 type TranslationEntityType = "PRODUCT" | "NEWS_ARTICLE" | "SITE_PAGE" | "SITE_CONTENT" | "SITE_CHROME";
@@ -322,11 +326,12 @@ export async function syncProductTranslation(source: ProductSource, options?: { 
   }
 }
 
-export async function syncArticleTranslation(source: ArticleSource) {
+export async function syncArticleTranslation(source: ArticleSource, options?: { force?: boolean }) {
+  const force = Boolean(options?.force);
   const sourceHash = hashSource({ title: source.title, category: source.category, excerpt: source.excerpt, content: source.content, imageAlt: source.imageAlt, imageCaption: source.imageCaption, ogImageAlt: source.ogImageAlt, tags: source.tags, metaTitle: source.metaTitle, metaDescription: source.metaDescription, focusKeyword: source.focusKeyword });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "NEWS_ARTICLE", entityId: source.id, locale: "en" } } });
-  if (current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
-  if (current?.manualOverride) return prisma.translationEntry.update({ where: { id: current.id }, data: { sourceUpdatedAt: source.updatedAt, sourceHash, status: "NEEDS_REVIEW", errorMessage: null } });
+  if (!force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
+  if (!force && current?.manualOverride) return prisma.translationEntry.update({ where: { id: current.id }, data: { sourceUpdatedAt: source.updatedAt, sourceHash, status: "NEEDS_REVIEW", errorMessage: null } });
   try {
     const translated = await translateArticle(source);
     return prisma.translationEntry.upsert({

@@ -134,7 +134,8 @@ export async function setProductVisibility(id: string, isPublished: boolean) {
 
 export async function saveProduct(input: ProductInput, options?: { preserveEnglish?: boolean }) {
   await requireDashboardSession();
-  const preserveEnglish = Boolean(options?.preserveEnglish);
+  const preserveEnglish = false as boolean;
+  const manualTranslationEnabled = false as boolean;
   input = normalizeProductInput(input);
   const title = input.title.trim();
   if (!title) throw new Error("Tên sản phẩm không được để trống.");
@@ -148,7 +149,7 @@ export async function saveProduct(input: ProductInput, options?: { preserveEngli
   if (input.ogImageUrl.trim() && !input.ogImageAlt.trim()) throw new Error("Ảnh Open Graph phải có alt text.");
   if (input.metaTitle.trim().length > 65) throw new Error("SEO title không vượt quá 65 ký tự.");
   if (input.metaDescription.trim().length > 160) throw new Error("Meta description không vượt quá 160 ký tự.");
-  if (input.translationMode === "MANUAL") {
+  if (input.translationMode === "MANUAL" && manualTranslationEnabled) {
     if (!input.titleEn.trim()) throw new Error("Tên sản phẩm English không được để trống khi tự nhập bản dịch.");
     if (!slugify(input.slugEn || input.titleEn)) throw new Error("Slug English không hợp lệ.");
     if (input.imageUrl.trim() && !input.imageAltEn.trim()) throw new Error("Ảnh chính phải có alt text English.");
@@ -212,7 +213,7 @@ export async function saveProduct(input: ProductInput, options?: { preserveEngli
       await recordPermanentRedirect(tx, `/san-pham/${previous.category.slug}/${previous.slug}`, `/san-pham/${saved.category.slug}/${saved.slug}`);
     }
     let manualTranslation = null;
-    if (input.translationMode === "MANUAL" && !preserveEnglish) {
+    if (input.translationMode === "MANUAL" && manualTranslationEnabled) {
       const slugEn = slugify(input.slugEn || input.titleEn);
       const duplicateEnglish = await tx.translationEntry.findFirst({ where: { entityType: "PRODUCT", locale: "en", slug: slugEn, NOT: { entityId: saved.id } }, select: { id: true } });
       if (duplicateEnglish) throw new Error("Slug sản phẩm English đã tồn tại.");

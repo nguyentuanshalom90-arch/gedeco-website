@@ -111,10 +111,11 @@ export async function listPosts(): Promise<PostListItem[]> {
 
 export async function savePost(
   input: PostInput,
-  options?: { preserveEnglish?: boolean },
+  options?: { preserveEnglish?: boolean; forceTranslation?: boolean },
 ): Promise<{ ok: true; post: PostListItem; translation: { status: string; errorMessage: string | null } } | { ok: false; error: string }> {
   await requireDashboardSession();
-  const preserveEnglish = Boolean(options?.preserveEnglish);
+  const preserveEnglish = false as boolean;
+  const manualTranslationEnabled = false as boolean;
   try {
     const title = input.title.trim();
     const shortDesc = sanitizeProductHtml(input.shortDesc);
@@ -142,7 +143,7 @@ export async function savePost(
     const previous = input.id ? await prisma.newsArticle.findUnique({ where: { id: input.id } }) : null;
     if (input.id && !previous) throw new DashboardValidationError("Bài viết không còn tồn tại. Vui lòng tải lại danh sách.");
     const previousTranslation = input.id ? await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "NEWS_ARTICLE", entityId: input.id, locale: "en" } } }) : null;
-    if (input.translationMode === "MANUAL") {
+    if (input.translationMode === "MANUAL" && manualTranslationEnabled) {
       if (!input.titleEn.trim()) throw new DashboardValidationError("Bản English phải có tiêu đề.");
       if (["PUBLISHED", "SCHEDULED"].includes(input.status) && (!shortDescEn.trim() || !contentEn.trim())) throw new DashboardValidationError("Bản English của bài xuất bản phải có mô tả ngắn và nội dung.");
       if (input.coverImage && !input.coverImageAltEn.trim()) throw new DashboardValidationError("Bản English phải có alt text cho ảnh bìa.");
@@ -153,7 +154,7 @@ export async function savePost(
       const englishInlineImages = articleImageTokens(input.contentEn);
       if ((!/<(?:img|figure)\b/i.test(input.contentEn) && englishImageLines.length !== englishInlineImages.length) || englishInlineImages.some((image) => !image.alt || !safeArticleImageSrc(image.src))) throw new DashboardValidationError("Ảnh trong nội dung English phải có cú pháp hợp lệ, alt text và media an toàn.");
       const slugEn = slugify(input.slugEn.trim() || input.titleEn);
-      const duplicateEnglish = await prisma.translationEntry.findFirst({ where: { entityType: "NEWS_ARTICLE", locale: "en", slug: slugEn, ...(input.id ? { NOT: { entityId: input.id } } : {}) } });
+      const duplicateEnglish = await prisma.translationEntry.findFirst({ where: { entityType: "NEWS_ARTICLE", locale: "en", slug: slugEn, ...(input.id ? { NOT: { entityId: input.id! } } : {}) } });
       if (duplicateEnglish) throw new DashboardValidationError("English slug của bài viết đã tồn tại.");
     }
     const data = {
@@ -186,7 +187,7 @@ export async function savePost(
     };
     let row: ArticleRow;
     let translation: TranslationEntry;
-    if (input.translationMode === "MANUAL") {
+    if (input.translationMode === "MANUAL" && manualTranslationEnabled) {
       const slugEn = slugify(input.slugEn.trim() || input.titleEn);
       const payload = {
         title: input.titleEn.trim(), category: category?.nameEn || "News", excerpt: shortDescEn.trim(), content: contentEn.trim(),
@@ -219,7 +220,7 @@ export async function savePost(
         translation = previousTranslation;
       } else {
         if (previousTranslation?.manualOverride) await prisma.translationEntry.update({ where: { id: previousTranslation.id }, data: { manualOverride: false } });
-        translation = await syncArticleTranslation(row);
+        translation = await syncArticleTranslation(row, { force: Boolean(options?.forceTranslation) });
       }
       if (translation.status === "TRANSLATED" && translation.slug && previousTranslation?.status === "TRANSLATED" && previousTranslation.slug && previousTranslation.slug !== translation.slug) {
         await prisma.$transaction((tx) => recordPermanentRedirect(tx, `/en/news/${previousTranslation.slug}`, `/en/news/${translation.slug}`));

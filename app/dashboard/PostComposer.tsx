@@ -351,11 +351,8 @@ export function PostComposer() {
     setError("");
   };
   const setEnglish = <K extends keyof PostInput>(key: K, value: PostInput[K]) => {
-    const next = { ...postRef.current, [key]: value, translationMode: "MANUAL" as const } as PostInput;
-    postRef.current = next;
-    setPost(next);
-    setMessage("");
-    setError("");
+    void key;
+    void value;
   };
   const refresh = async () => {
     setLoading(true);
@@ -450,7 +447,7 @@ export function PostComposer() {
     setError("");
     setMessage("");
     try {
-      const result = await savePost({ ...postRef.current, translationMode: "AUTO" });
+      const result = await savePost({ ...postRef.current, translationMode: "AUTO" }, { forceTranslation: true });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -735,9 +732,9 @@ export function PostComposer() {
           <section className="panel cms-card cms-english-editor">
             <div className="cms-section-head">
               <div><p className="eyebrow">NỘI DUNG SONG NGỮ</p><h2>English version</h2><p>Trạng thái hiện tại: <strong>{post.translationStatus}</strong></p></div>
-              <label className="field"><span>Chế độ English</span><select className="input" value={post.translationMode} onChange={(event) => set("translationMode", event.target.value as "AUTO" | "MANUAL")}><option value="AUTO">Khôi phục bản dịch tự động</option><option value="MANUAL">Tự nhập và duyệt</option></select></label>
+              <div className="field"><span>Chế độ English</span><strong>Tự động dịch từ tiếng Việt</strong></div>
             </div>
-            <div className="cms-english-fields">
+            <div className="cms-english-fields cms-english-auto-only" aria-disabled="true">
               <div className="site-content-form-grid">
                 <div className="site-content-full product-title-settings">
                   <RichTextEditor
@@ -789,7 +786,7 @@ export function PostComposer() {
                 /></div>
                 <div className="product-editor-media-fields"><label>Cover image alt (EN)<input value={post.coverImageAltEn} onChange={(event) => setEnglish("coverImageAltEn", event.target.value)} /></label><label>Cover image caption (EN)<textarea rows={2} value={post.coverImageCaptionEn} onChange={(event) => setEnglish("coverImageCaptionEn", event.target.value)} /></label></div>
               </aside>
-              <p className="cms-help">English được hiển thị và chỉnh sửa đầy đủ như module Sản phẩm. Chọn “Khôi phục bản dịch tự động” để tái sinh bản dịch English từ tiếng Việt.</p>
+              <p className="cms-help">English được tạo duy nhất bằng dịch tự động từ tiếng Việt. Hãy lưu tiếng Việt để hệ thống cập nhật bản dịch.</p>
             </div>
           </section>
         <aside className="cms-editor-aside product-editor-media">
@@ -878,11 +875,8 @@ export function PostComposer() {
         </aside>
       </div>
       <div className="product-editor-save-actions product-editor-locale-save post-locale-save-english">
-        <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void persist("english")}>
-          <Icon name="check" size={16} /> {saving ? "Đang lưu…" : "Lưu bài viết English"}
-        </button>
         <button className="btn btn-ghost" type="button" disabled={saving} onClick={() => void restoreAutomaticEnglish()}>
-          Khôi phục bản dịch tự động
+          Dịch lại English tự động
         </button>
       </div>
         </section>
