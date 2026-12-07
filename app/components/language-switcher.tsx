@@ -61,7 +61,7 @@ function normalizeLanguagePath(path: string, routeMap: Record<string, string>) {
   return `${entry[0]}${base.slice(source.length)}`;
 }
 
-const routeMap: Record<string, string> = { '/gioi-thieu': '/about', '/tin-tuc/danh-muc': '/news/category', '/tin-tuc': '/news', '/lien-he': '/contact', '/san-pham': '/products', '/chinh-sach-bao-mat': '/privacy-policy', '/dieu-khoan-su-dung': '/terms-of-use', '/chinh-sach-ban-hang': '/sales-policy', '/chinh-sach-hang-chinh-hang': '/authentic-product-policy', '/huong-dan-mua-hang': '/how-to-order', '/giao-hang-va-thanh-toan': '/shipping-and-payment', '/doi-tra-va-bao-hanh': '/returns-and-warranty' };
+const routeMap: Record<string, string> = { '/gioi-thieu': '/about', '/tin-tuc/danh-muc': '/news/category', '/tin-tuc': '/news', '/du-an': '/projects', '/lien-he': '/contact', '/san-pham': '/products', '/chinh-sach-bao-mat': '/privacy-policy', '/dieu-khoan-su-dung': '/terms-of-use', '/chinh-sach-ban-hang': '/sales-policy', '/chinh-sach-hang-chinh-hang': '/authentic-product-policy', '/huong-dan-mua-hang': '/how-to-order', '/giao-hang-va-thanh-toan': '/shipping-and-payment', '/doi-tra-va-bao-hanh': '/returns-and-warranty' };
 
 export function LanguageSwitcher({ english = false, alternateEnglishPath, alternateVietnamesePath }: { english?: boolean; alternateEnglishPath?: string | null; alternateVietnamesePath?: string | null }) {
   const pathname = usePathname() || '/';

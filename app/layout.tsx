@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "./shop-brand.css";
 import "./footer-spacing.css";
@@ -11,20 +10,7 @@ import { getPublicSiteContent } from "@/lib/site-content-public";
 import { LanguageAwareSkipLink } from "./components/language-aware-skip-link";
 import { CmsOverlayLoader } from "./components/CmsOverlayLoader";
 import { CmsAutoTextRuntime } from "./components/CmsAutoTextRuntime";
-
-const bodyFont = Be_Vietnam_Pro({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-body",
-  display: "swap",
-});
-
-const displayFont = Playfair_Display({
-  subsets: ["latin", "vietnamese"],
-  weight: ["600", "700"],
-  variable: "--font-display",
-  display: "swap",
-});
+import { CardClickNavigation } from "./components/card-click-navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { page, media } = await getPublicSiteContent("home", "vi");
@@ -61,10 +47,11 @@ export default async function RootLayout({
   };
   return (
     <html lang={language}>
-      <body className={`${bodyFont.variable} ${displayFont.variable}`}>
+      <body>
         <LanguageAwareSkipLink />
         {children}
         <CmsAutoTextRuntime />
+        <CardClickNavigation />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

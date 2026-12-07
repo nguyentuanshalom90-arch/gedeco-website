@@ -34,7 +34,7 @@ export function ProductCarousel({ items = gedecoProducts, compact = false, langu
   const goTo = (nextPage: number) => setPage((nextPage + pages.length) % pages.length);
   const renderCard = (product: GedecoProduct, cardIndex: number, key: string) => {
     const slug = product.slug || gedecoProductDetails.find((detail) => detail.title === product.title)?.slug;
-    return <ShopProductCard key={key} className={hoveredCard === cardIndex ? 'is-hovered' : ''} language={language} product={{ slug: slug || '', title: product.title, category: product.category, categorySlug: product.categorySlug, categorySlugEn: product.categorySlugEn, image: product.image }} onMouseEnter={() => setHoveredCard(cardIndex)} onFocus={() => setHoveredCard(cardIndex)} />;
+    return <ShopProductCard key={key} className={hoveredCard === cardIndex ? 'is-hovered' : ''} language={language} product={{ slug: slug || '', title: product.title, description: product.description, category: product.category, categorySlug: product.categorySlug, categorySlugEn: product.categorySlugEn, image: product.image }} onMouseEnter={() => setHoveredCard(cardIndex)} onFocus={() => setHoveredCard(cardIndex)} />;
   };
 
   if (compact) return <div className={`product-carousel product-carousel-compact${hoveredCard !== null ? ' has-hover' : ''}`} onMouseEnter={pause} onMouseLeave={resume}>

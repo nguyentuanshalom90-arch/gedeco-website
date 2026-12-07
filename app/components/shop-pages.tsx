@@ -324,8 +324,12 @@ export function ShopShell({
 
 type ProductCardItem = Pick<
   GedecoProductDetail,
-  "slug" | "title" | "image" | "categorySlug" | "categorySlugEn"
+  "slug" | "title" | "description" | "image" | "categorySlug" | "categorySlugEn"
 > & { category: string };
+
+function productCardExcerpt(value: string) {
+  return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+}
 
 export function localizeShopProductTitle(
   title: string,
@@ -424,9 +428,13 @@ export function ShopProductCard({
         className="shop-product-body"
         style={{ display: "flex", flexDirection: "column", flex: 1 }}
       >
+        <small className="shop-product-card-subtitle">
+          {product.category}
+        </small>
         <h3 className="shop-product-title">
           <Link href={href}>{title}</Link>
         </h3>
+        <p className="product-card-description">{productCardExcerpt(product.description || "")}</p>
         <Link
           className="shop-product-cta"
           style={{ alignSelf: "flex-start", marginTop: "auto" }}

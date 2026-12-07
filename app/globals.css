@@ -575,13 +575,14 @@ main#main-content > .news .news-cards-track{display:flex!important;grid-template
 .news-card figure img{width:100%;height:150px;object-fit:cover}
 .news-card small{display:flex;justify-content:space-between;gap:10px;padding:12px 16px 0;color:#60748b;font-size:10px;letter-spacing:.06em;font-weight:700}
 .news-card h3{margin:8px 16px 14px;min-height:52px;color:var(--ink);font-size:17px;line-height:1.35}
+.news-card p{margin:0 16px 14px;color:#60748b;font-size:14px;line-height:1.55;min-height:68px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .news-card>a{margin:auto 16px 16px;color:var(--brand);font-weight:700;text-decoration:none}
 .news-controls{display:none!important}
 figcaption{display:none!important}
 .product-source-content figcaption,.shop-description article figcaption,.article-main figcaption,.article-inline-media figcaption{display:block!important}
 @keyframes gedeco-news-marquee{from{transform:translateX(0)}to{transform:translateX(-33.333333%)}}
 @media (max-width:900px){.news-cards-track .news-card{flex-basis:calc((100vw - 42px)/2)}}
-@media (max-width:640px){.news .container{width:calc(100% - 32px)}.news-cards-track .news-card{flex-basis:calc((100vw - 42px)/2);margin-right:10px}.news-card figure img{height:140px}.news-card h3{margin-left:12px;margin-right:12px;font-size:14px;min-height:58px}.news-card small{padding-left:12px;padding-right:12px}.news-card>a{margin-left:12px;margin-right:12px}.home-welcome-marquee span{font-size:12px}}
+@media (max-width:640px){.news .container{width:calc(100% - 32px)}.news-cards-track .news-card{flex-basis:calc((100vw - 42px)/2);margin-right:10px}.news-card figure img{height:140px}.news-card h3{margin-left:12px;margin-right:12px;font-size:14px;min-height:58px}.news-card p{margin-left:12px;margin-right:12px;font-size:12px;line-height:1.45;min-height:58px}.news-card small{padding-left:12px;padding-right:12px}.news-card>a{margin-left:12px;margin-right:12px}.home-welcome-marquee span{font-size:12px}}
 @media (max-width:640px){.news-intro{align-items:flex-start;flex-direction:column;gap:8px;padding-bottom:14px}.news-all-link{font-size:10px}}
 @media (prefers-reduced-motion:reduce){.home-welcome-marquee-track{animation:gedeco-marquee 26s linear infinite!important}}
 @media (prefers-reduced-motion:reduce){.news-cards-track{animation:none;transform:none!important}}
@@ -1215,4 +1216,400 @@ main .quick-contact-grid>a>span:not(.chat-badge) span { font-size:16px!important
 .article-breadcrumb,
 .article-meta {
   justify-content: center;
+}
+
+/* Project/news listing excerpts stay within the card and show at most two lines. */
+.inner-news-card .news-card-excerpt {
+  margin: 0 14px 14px;
+  color: #60748a;
+  font-size: 13px;
+  line-height: 1.6;
+  min-height: 42px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The listing template raises typography specificity for rich excerpts; keep
+   its cards aligned with the same two-line contract as every other card. */
+.news-three-column-grid .inner-news-card .news-card-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  height: 59.2px;
+  min-height: 59.2px;
+  max-height: 59.2px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Product cards use the same two-line rule wherever a short description is rendered. */
+.product-card-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* All content cards reserve two lines for title and short description so card tiers align. */
+body :where(
+  .news-card h3,
+  .inner-news-card h3,
+  .project-grid h3,
+  .home-project-grid h3,
+  .related-project-grid h3,
+  .product-card h3,
+  .shop-product-body h3,
+  .shop-related .shop-product-body h3
+) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 0;
+  height: 2.5em;
+}
+
+body :where(
+  .news-card p,
+  .news-card-excerpt,
+  .project-grid p:not(.eyebrow),
+  .home-project-grid p:not(.eyebrow),
+  .related-project-grid p,
+  .product-card-description
+) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.8em;
+  max-height: 2.8em;
+  overflow-wrap: anywhere;
+}
+
+/* Product cards, including related products, reserve exactly two description
+   lines and keep the CTA on the same baseline across the row. */
+.shop-product-card .product-card-description {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  margin: 0 0 12px;
+  font-size: 12px !important;
+  line-height: 18.6px !important;
+  overflow: hidden !important;
+  overflow-wrap: anywhere;
+}
+
+/* Listing pages use the same 16px excerpt scale as news/project cards.
+   Homepage and product-detail related cards keep their dedicated compact scale. */
+.shop-site > main .shop-products-grid .shop-product-card .product-card-description {
+  height: 59.2px !important;
+  min-height: 59.2px !important;
+  max-height: 59.2px !important;
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+}
+
+/* Homepage cards use the same 16px short-description scale as listing cards. */
+.home-products .product-carousel .shop-product-card .product-card-description {
+  height: 59.2px !important;
+  min-height: 59.2px !important;
+  max-height: 59.2px !important;
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+}
+
+.news-card p,
+.home-project-grid p:not(.eyebrow),
+.project-grid p:not(.eyebrow) {
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+}
+
+html body main .news-card p,
+html body main .home-project-grid p:not(.eyebrow),
+html body main .project-grid p:not(.eyebrow) {
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+}
+
+/* Unified card-title scale across news, products and projects. */
+html body main .news-card h3,
+html body main .inner-news-card h3,
+html body main .project-grid h3,
+html body main .home-project-grid h3,
+html body main .related-project-grid h3,
+html body main .product-card h3,
+html body main .shop-product-body h3,
+html body main .shop-product-title,
+html body main .shop-related .shop-product-body h3 {
+  font-size: 20px !important;
+}
+
+/* Product cards can also render in homepage/carousel shells outside the
+   listing main wrapper; keep the title contract independent of that shell. */
+body .shop-product-title,
+body .shop-product-title * {
+  font-family: var(--card-title-font-family) !important;
+  font-size: 20px !important;
+  line-height: 1.25 !important;
+}
+
+/* Product-list descriptions are a separate presentation layer from the
+   product-detail rich text. Keep their typography deterministic even when
+   the source description was authored with detail-page formatting. */
+body .shop-product-card .product-card-description,
+body .shop-product-card .product-card-description * {
+  font-family: var(--card-excerpt-font-family) !important;
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  text-decoration: none !important;
+}
+
+/* Rich-text excerpts must stay inside the card. A detail editor may store
+   nested paragraphs/spans with their own font rules, so the card owns the
+   typography and spacing for every descendant. */
+html body main .news-card .news-card-excerpt,
+html body main .inner-news-card .news-card-excerpt {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  height: 59.2px !important;
+  min-height: 59.2px !important;
+  max-height: 59.2px !important;
+  margin: 0 14px 14px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  overflow-wrap: anywhere !important;
+  font-family: inherit !important;
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+  font-weight: inherit !important;
+  font-style: normal !important;
+}
+
+html body main .news-card .news-card-excerpt *,
+html body main .inner-news-card .news-card-excerpt * {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-family: inherit !important;
+  font-size: 16px !important;
+  line-height: 1.85 !important;
+  font-weight: inherit !important;
+  font-style: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+.shop-product-card .shop-product-cta {
+  margin-top: auto;
+}
+
+/* Shared card typography contract.
+   Update these variables when the card hierarchy changes. Product/news/
+   project detail content intentionally does not use these selectors. */
+:root {
+  --card-font-family: Arial, Helvetica, sans-serif;
+  --card-title-font-family: "Times New Roman", Times, serif;
+  --card-title-font-size: 20px;
+  --card-title-line-height: 1.25;
+  --card-title-font-weight: 700;
+  --card-meta-font-family: var(--card-font-family);
+  --card-meta-font-size: 12px;
+  --card-meta-line-height: 1.4;
+  --card-excerpt-font-family: "Times New Roman", Times, serif;
+  --card-excerpt-font-size: 16px;
+  --card-excerpt-line-height: 1.85;
+  --card-excerpt-font-weight: 400;
+}
+
+/* The card shell is the only owner of these three information levels. */
+body :where(
+  .news-card,
+  .inner-news-card,
+  .shop-product-card,
+  .project-card,
+  .article-card,
+  .related-project-card,
+  .related-product-card
+) :where(h3, .shop-product-title, .shop-product-title > a) {
+  font-family: var(--card-title-font-family) !important;
+  font-size: var(--card-title-font-size) !important;
+  line-height: var(--card-title-line-height) !important;
+  font-weight: var(--card-title-font-weight) !important;
+}
+
+body :where(
+  .news-card,
+  .inner-news-card,
+  .shop-product-card,
+  .project-card,
+  .article-card,
+  .related-project-card,
+  .related-product-card
+) :where(small, .card-meta, .card-subtitle, .news-card-meta) {
+  font-family: var(--card-meta-font-family) !important;
+  font-size: var(--card-meta-font-size) !important;
+  line-height: var(--card-meta-line-height) !important;
+  font-weight: 700 !important;
+  font-style: normal !important;
+}
+
+body :where(
+  .news-card,
+  .inner-news-card,
+  .shop-product-card,
+  .project-card,
+  .article-card,
+  .related-project-card,
+  .related-product-card
+) :where(.news-card-excerpt, .product-card-description, .card-excerpt, .card-description),
+body :where(
+  .news-card,
+  .inner-news-card,
+  .shop-product-card,
+  .project-card,
+  .article-card,
+  .related-project-card,
+  .related-product-card
+) :where(.news-card-excerpt, .product-card-description, .card-excerpt, .card-description) * {
+  font-family: var(--card-excerpt-font-family) !important;
+  font-size: var(--card-excerpt-font-size) !important;
+  line-height: var(--card-excerpt-line-height) !important;
+  font-weight: var(--card-excerpt-font-weight) !important;
+  font-style: normal !important;
+  text-decoration: none !important;
+}
+
+/* Entire content cards behave as links while inner controls keep their own action. */
+.news-card,
+.inner-news-card,
+.shop-product-card {
+  cursor: pointer;
+}
+
+/* Explicit late bindings keep legacy rich-text rules from changing the
+   shared card contract through inheritance. */
+body .news-card h3,
+body .inner-news-card h3,
+body .shop-product-card .shop-product-title,
+body .shop-product-card .shop-product-title > a {
+  font-family: var(--card-title-font-family) !important;
+  font-size: var(--card-title-font-size) !important;
+  line-height: var(--card-title-line-height) !important;
+  font-weight: var(--card-title-font-weight) !important;
+}
+
+body .news-card .news-card-excerpt,
+body .news-card .news-card-excerpt *,
+body .news-three-column-grid .inner-news-card .news-card-excerpt,
+body .news-three-column-grid .inner-news-card .news-card-excerpt *,
+body .inner-news-card .news-card-excerpt,
+body .inner-news-card .news-card-excerpt *,
+body .shop-product-card .product-card-description,
+body .shop-product-card .product-card-description * {
+  font-family: var(--card-excerpt-font-family) !important;
+  font-size: var(--card-excerpt-font-size) !important;
+  line-height: var(--card-excerpt-line-height) !important;
+  font-weight: var(--card-excerpt-font-weight) !important;
+  font-style: normal !important;
+}
+
+body .shop-product-card .shop-product-card-subtitle {
+  display: block;
+  margin: 0 0 7px;
+  color: #8c742e;
+  font-family: var(--card-meta-font-family) !important;
+  font-size: var(--card-meta-font-size) !important;
+  line-height: var(--card-meta-line-height) !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+}
+
+/* Related product cards use the same two-line excerpt contract as every
+   other public card.  Keep the reserved height in sync with the 16px line
+   height so the CTA and the card bottom never cover the second line. */
+body .shop-related .shop-product-card .product-card-description {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  height: 59.2px !important;
+  min-height: 59.2px !important;
+  max-height: 59.2px !important;
+  margin: 0 0 12px !important;
+  overflow: hidden !important;
+  overflow-wrap: anywhere !important;
+}
+
+/* News and project cards follow the exact same two-line excerpt geometry,
+   including cards rendered on detail/listing pages. */
+body .news-card .news-card-excerpt,
+body .inner-news-card .news-card-excerpt,
+body .project-grid p:not(.eyebrow),
+body .home-project-grid p:not(.eyebrow),
+body .related-project-grid p {
+  height: 59.2px !important;
+  min-height: 59.2px !important;
+  max-height: 59.2px !important;
+  margin-top: 0 !important;
+  margin-bottom: 12px !important;
+  overflow: hidden !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+}
+
+/* There is one canonical navigation component (InnerHeader/HomeHeader).
+   Lock its menu typography explicitly so detail-page typography cannot leak
+   into the navigation, while preserving the detail editor typography below. */
+body .main-nav,
+body .main-nav *,
+body .shop-nav,
+body .shop-nav * {
+  font-family: "Times New Roman", Times, serif !important;
+}
+
+/* Public non-detail pages use the approved site font. Detail pages keep
+   their own editor-controlled typography through article/shop detail shells. */
+ :root {
+  --font-body: Arial, Helvetica, sans-serif;
+  --font-display: "Times New Roman", Times, serif;
+}
+
+body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) {
+  font-family: "Times New Roman", Times, serif !important;
+}
+
+body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) :where(
+  h1, h2, h3, h4, h5, h6, p, a, span, small, strong, b, li,
+  label, button, input, textarea, select, option, figcaption
+) {
+  font-family: inherit !important;
+}
+
+body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) :where(
+  .site-header, .site-header *, .inner-site, .inner-site *,
+  .shop-site, .shop-site *, main, main *
+) {
+  font-family: inherit !important;
+}
+
+/* Card category/date subtitles keep their approved sans-serif treatment.
+   This is intentionally separate from the top navigation, which uses Times
+   New Roman. */
+html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .news-card > small,
+html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .news-card > small *,
+html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .inner-news-card > small,
+html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .inner-news-card > small *,
+html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .shop-product-card .shop-product-card-subtitle,
+html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .shop-product-card .shop-product-card-subtitle * {
+  font-family: Arial, Helvetica, sans-serif !important;
 }

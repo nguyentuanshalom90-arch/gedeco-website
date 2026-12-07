@@ -82,6 +82,30 @@ model NewsCategory {
   articles NewsArticle[]
 }
 
+model Project {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  excerpt         String?
+  content         String?
+  imageUrl        String?
+  imageAlt        String?
+  imageCaption    String?
+  status          ArticleStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  robotsIndex     Boolean       @default(true)
+  robotsFollow    Boolean       @default(true)
+  isFeatured      Boolean       @default(false)
+  sortOrder       Int           @default(0)
+  publishedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, isFeatured, sortOrder])
+}
+
 model DashboardIntegration {
   id        String              @id @default(cuid())
   category  IntegrationCategory
@@ -215,6 +239,7 @@ model TranslationEntry {
 enum TranslationEntity {
   PRODUCT
   NEWS_ARTICLE
+  PROJECT
   SITE_PAGE
   SITE_CONTENT
   SITE_CHROME

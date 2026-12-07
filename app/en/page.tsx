@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import HomePage from '../components/home-page';
 import { getFeaturedNews } from '@/lib/featured-news';
+import { listFeaturedProjects } from '@/lib/projects';
 import { getPublicSiteContent } from '@/lib/site-content-public';
 import { absoluteUrl, siteConfig } from '@/lib/site-config';
 
@@ -19,10 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function EnglishHome() {
-  const [content, news] = await Promise.all([
+  const [content, news, projects] = await Promise.all([
     getPublicSiteContent('home', 'en'),
     getFeaturedNews('en'),
+    listFeaturedProjects('en'),
   ]);
   const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: siteConfig.brand, url: absoluteUrl('/en'), inLanguage: 'en' };
-  return <><HomePage language="en" initialContent={content} initialNews={news} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, '\\u003c') }} /></>;
+  return <><HomePage language="en" initialContent={content} initialNews={news} initialProjects={projects} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, '\\u003c') }} /></>;
 }

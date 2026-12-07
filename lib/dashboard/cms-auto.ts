@@ -21,6 +21,7 @@ export function cmsPageKeyFromPath(pathname: string) {
     "/contact": "lien-he",
     "/gioi-thieu": "gioi-thieu",
     "/tin-tuc": "tin-tuc",
+    "/du-an": "du-an",
     "/san-pham": "san-pham",
     "/lien-he": "lien-he",
     "/chinh-sach-hang-chinh-hang": "chinh-sach-hang-chinh-hang",

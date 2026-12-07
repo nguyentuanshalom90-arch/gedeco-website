@@ -5,6 +5,7 @@ import { optimizedStaticMediaUrl } from "@/lib/static-media";
 export type FeaturedNewsItem = {
   id: string;
   title: string;
+  excerpt: string;
   category: string;
   date: string;
   href: string;
@@ -18,6 +19,7 @@ export async function getFeaturedNews(language: "vi" | "en"): Promise<FeaturedNe
     return (await listEnglishArticles()).slice(0, 3).map((article) => ({
       id: article.source.id,
       title: article.title,
+      excerpt: article.excerpt,
       category: article.category,
       date: (article.source.publishedAt || article.source.scheduledAt || article.source.createdAt).toLocaleDateString("en-GB"),
       href: `/en/news/${article.slug}`,
@@ -36,6 +38,7 @@ export async function getFeaturedNews(language: "vi" | "en"): Promise<FeaturedNe
   return articles.map((article) => ({
     id: article.id,
     title: article.title,
+    excerpt: article.excerpt || "",
     category: article.category,
     date: (article.publishedAt || article.scheduledAt || article.createdAt).toLocaleDateString("vi-VN"),
     href: `/tin-tuc/${article.slug}`,

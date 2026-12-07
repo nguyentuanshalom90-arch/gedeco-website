@@ -20,6 +20,7 @@ import {
 import { absoluteUrl, siteConfig } from "@/lib/site-config";
 import { redirectDestination } from "@/lib/url-redirects";
 import { sanitizeProductHtml } from "@/lib/sanitize-product-html";
+import { getPublicSiteContent } from "@/lib/site-content-public";
 
 export const dynamic = "force-dynamic";
 
@@ -224,6 +225,7 @@ export default async function EnglishProductOrCategoryPage({
     if (destination) permanentRedirect(destination);
     notFound();
   }
+  const productPageContent = await getPublicSiteContent("san-pham", "en");
   const category = resolved.view.categorySlugEn || "domestic";
   if (
     path.length < 2 ||
@@ -292,6 +294,8 @@ export default async function EnglishProductOrCategoryPage({
       language="en"
       hero={false}
       alternateVietnamesePath={`/san-pham/${resolved.source.categorySlug}/${resolved.sourceSlug}`}
+      bodyContent={productPageContent.values}
+      bodyMedia={productPageContent.media}
     >
       <div className="shop-width shop-detail-layout">
         <div className="shop-main">

@@ -13,5 +13,5 @@ export async function GET(request: NextRequest) {
     return matchesCategory && matchesSearch;
   });
   const sorted = [...filtered].sort((a, b) => sort === 'latest' ? b.title.localeCompare(a.title, 'vi') : sort === 'name' ? a.title.localeCompare(b.title, 'vi') : 0);
-  return NextResponse.json({ items: sorted.map(({ slug, title, category: productCategory, categorySlug, categorySlugEn, image }) => ({ slug, title, category: productCategory, categorySlug, categorySlugEn, image })), total: sorted.length });
+  return NextResponse.json({ items: sorted.map(({ slug, title, description, category: productCategory, categorySlug, categorySlugEn, image }) => ({ slug, title, description, category: productCategory, categorySlug, categorySlugEn, image })), total: sorted.length });
 }

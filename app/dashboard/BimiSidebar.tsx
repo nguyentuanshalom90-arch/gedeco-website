@@ -27,6 +27,7 @@ type BimiSidebarProps = {
 const allNavItems: Array<{ id: DashboardTab; label: string; icon: string }> = [
   { id: "overview", label: "Tổng quan", icon: "home" },
   { id: "posts", label: "Quản lý bài viết", icon: "feather" },
+  { id: "projects", label: "Quản lý dự án", icon: "building" },
   { id: "products", label: "Quản lý sản phẩm", icon: "box" },
   { id: "site-content", label: "Quản lý page", icon: "grid" },
   { id: "payment", label: "Thanh toán", icon: "creditCard" },

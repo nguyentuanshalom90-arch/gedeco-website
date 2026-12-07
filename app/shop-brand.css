@@ -52,7 +52,7 @@
 .shop-related-track { --related-step: calc((100% - 45px) / 4 + 15px); display: flex; gap: 15px; transition: transform .45s ease; }
 .shop-related-track > .shop-product-card { flex: 0 0 calc((100% - 45px) / 4); }
 
-.main-nav, .main-nav a, .nav-submenu a { font-family: var(--font-body), Arial, sans-serif !important; font-synthesis: none; }
+.main-nav, .main-nav a { font-family: "Times New Roman", Times, serif !important; font-synthesis: none; }
 .nav-submenu a,
 .nav-submenu a:hover,
 .nav-submenu a.active { font-style: normal !important; text-transform: none !important; letter-spacing: 0 !important; }

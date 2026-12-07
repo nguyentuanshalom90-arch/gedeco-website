@@ -16,6 +16,7 @@ const PAGES = [
   { key: 'home', route: '/' },
   { key: 'gioi-thieu', route: '/gioi-thieu' },
   { key: 'tin-tuc', route: '/tin-tuc' },
+  { key: 'du-an', route: '/du-an' },
   { key: 'san-pham', route: '/san-pham' },
   { key: 'lien-he', route: '/lien-he' },
   { key: 'chinh-sach-hang-chinh-hang', route: '/chinh-sach-hang-chinh-hang' },

@@ -145,6 +145,7 @@ const nav = [
   ["Trang chủ", "/"],
   ["Giới thiệu", "/gioi-thieu"],
   ["Tin tức", "/tin-tuc"],
+  ["Dự án", "/du-an"],
   ["Sản phẩm", "/san-pham"],
   ["Liên hệ", "/lien-he"],
 ];
@@ -242,6 +243,7 @@ export function InnerHeader({
         home: "/en",
         about: "/en/about",
         news: "/en/news",
+        projects: "/en/projects",
         products: "/en/products",
         contact: "/en/contact",
       }
@@ -252,6 +254,7 @@ export function InnerHeader({
         })(),
         about: getUrl("navigation.about", "/gioi-thieu"),
         news: getUrl("navigation.news", "/tin-tuc"),
+        projects: getUrl("navigation.projects", "/du-an"),
         products: getUrl("navigation.products", "/san-pham"),
         contact: getUrl("navigation.contact", "/lien-he"),
       };
@@ -260,6 +263,7 @@ export function InnerHeader({
         home: get("navigation.home", "Home"),
         about: get("navigation.about", "About"),
         news: get("navigation.news", "News"),
+        projects: get("navigation.projects", "Projects"),
         products: get("navigation.products", "Products"),
         contact: get("navigation.contact", "Contact"),
         domestic: "Domestic products",
@@ -270,6 +274,7 @@ export function InnerHeader({
         home: get("navigation.home", "Trang chủ"),
         about: get("navigation.about", "Giới thiệu"),
         news: get("navigation.news", "Tin tức"),
+        projects: get("navigation.projects", "Dự án"),
         products: get("navigation.products", "Sản phẩm"),
         contact: get("navigation.contact", "Liên hệ"),
         domestic: "Sản phẩm trong nước",
@@ -349,6 +354,13 @@ export function InnerHeader({
               onClick={() => setOpen(false)}
             >
               {labels.news}
+          </a>
+          <a
+              className={active === (english ? "Projects" : "Dự án") ? "active" : ""}
+              href={urls.projects}
+              onClick={() => setOpen(false)}
+            >
+              {labels.projects}
           </a>
           <div className="nav-dropdown">
               <a

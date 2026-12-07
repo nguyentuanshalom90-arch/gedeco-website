@@ -43,6 +43,19 @@ type ArticleSource = {
   updatedAt: Date;
 };
 
+type ProjectSource = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  content: string | null;
+  imageAlt: string | null;
+  imageCaption: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  updatedAt: Date;
+};
+
 type SimpleContentSource = {
   id: string;
   label: string;
@@ -265,7 +278,7 @@ export async function translateArticle(source: ArticleSource) {
   return { provider: config.provider, payload: { title, category, excerpt, content, imageAlt, imageCaption, ogImageAlt, metaTitle: limitSeoText(metaTitle, 65), metaDescription: limitSeoText(metaDescription, 160), focusKeyword, tags: JSON.stringify(tags) }, slug: slugify(title) };
 }
 
-type TranslationEntityType = "PRODUCT" | "NEWS_ARTICLE" | "SITE_PAGE" | "SITE_CONTENT" | "SITE_CHROME";
+type TranslationEntityType = "PRODUCT" | "NEWS_ARTICLE" | "PROJECT" | "SITE_PAGE" | "SITE_CONTENT" | "SITE_CHROME";
 
 async function saveFailure(entityType: TranslationEntityType, entityId: string, sourceUpdatedAt: Date, sourceHash: string, errorMessage: string) {
   const current = await prisma.translationEntry.findUnique({
@@ -362,6 +375,29 @@ export async function syncArticleTranslation(source: ArticleSource, options?: { 
     });
   } catch (error) {
     return saveFailure("NEWS_ARTICLE", source.id, source.updatedAt, sourceHash, error instanceof Error ? error.message : "Unknown translation error.");
+  }
+}
+
+export async function syncProjectTranslation(source: ProjectSource, options?: { force?: boolean }) {
+  const force = Boolean(options?.force);
+  const sourceHash = hashSource({ title: source.title, excerpt: source.excerpt, content: source.content, imageAlt: source.imageAlt, imageCaption: source.imageCaption, metaTitle: source.metaTitle, metaDescription: source.metaDescription });
+  const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "PROJECT", entityId: source.id, locale: "en" } } });
+  if (!force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
+  try {
+    const config = getProviderConfig();
+    const [title, excerpt, content, imageAlt, imageCaption, metaTitle, metaDescription] = await Promise.all([
+      translateText(source.title, config), translateHtml(source.excerpt || "", config), translateHtml(source.content || "", config),
+      translateText(source.imageAlt || source.title, config), translateText(source.imageCaption || "", config),
+      translateText(source.metaTitle || source.title, config), translateText(source.metaDescription || source.excerpt || "", config),
+    ]);
+    const slug = slugify(title);
+    return prisma.translationEntry.upsert({
+      where: { entityType_entityId_locale: { entityType: "PROJECT", entityId: source.id, locale: "en" } },
+      create: { entityType: "PROJECT", entityId: source.id, locale: "en", slug, payload: { title, excerpt, content, imageAlt, imageCaption, metaTitle: limitSeoText(metaTitle, 65), metaDescription: limitSeoText(metaDescription, 160) }, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: config.provider, translatedAt: new Date() },
+      update: { slug, payload: { title, excerpt, content, imageAlt, imageCaption, metaTitle: limitSeoText(metaTitle, 65), metaDescription: limitSeoText(metaDescription, 160) }, sourceUpdatedAt: source.updatedAt, sourceHash, status: "TRANSLATED", provider: config.provider, manualOverride: false, errorMessage: null, translatedAt: new Date() },
+    });
+  } catch (error) {
+    return saveFailure("PROJECT", source.id, source.updatedAt, sourceHash, error instanceof Error ? error.message : "Unknown translation error.");
   }
 }
 

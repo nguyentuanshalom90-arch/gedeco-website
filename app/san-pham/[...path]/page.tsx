@@ -21,6 +21,7 @@ import {
 } from "@/app/components/shop-pages";
 import { redirectDestination } from "@/lib/url-redirects";
 import { sanitizeProductHtml } from "@/lib/sanitize-product-html";
+import { getPublicSiteContent } from "@/lib/site-content-public";
 
 export const dynamic = "force-dynamic";
 
@@ -262,6 +263,7 @@ export default async function ProductOrCategoryPage({
     if (destination) permanentRedirect(destination);
     notFound();
   }
+  const productPageContent = await getPublicSiteContent("san-pham", "vi");
   const category = product.categorySlug || "trong-nuoc";
   if (path.length === 1 || path[0] !== category)
     permanentRedirect(`/san-pham/${category}/${product.slug}`);
@@ -320,7 +322,7 @@ export default async function ProductOrCategoryPage({
     ],
   };
   return (
-    <ShopShell hero={false} alternateEnglishPath={englishAlternate}>
+    <ShopShell hero={false} alternateEnglishPath={englishAlternate} bodyContent={productPageContent.values} bodyMedia={productPageContent.media}>
       <div className="shop-width shop-detail-layout">
         <div className="shop-main">
           <ShopBreadcrumb
