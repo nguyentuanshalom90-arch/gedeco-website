@@ -11,14 +11,29 @@ const labels = { PUBLISHED: "Đã xuất bản", DRAFT: "Bản nháp", SCHEDULED
 export function ProjectManager() {
   const [rows, setRows] = useState<ProjectListItem[]>([]);
   const [draft, setDraft] = useState<ProjectInput>(empty);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"ALL" | ProjectInput["status"]>("ALL");
+  const [query, setQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("projectQuery") || "";
+  });
+  const [filter, setFilter] = useState<"ALL" | ProjectInput["status"]>(() => {
+    if (typeof window === "undefined") return "ALL";
+    const value = new URLSearchParams(window.location.search).get("projectStatus");
+    return value === "PUBLISHED" || value === "DRAFT" || value === "SCHEDULED" ? value : "ALL";
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => { listProjects().then(setRows).catch((e) => setError(e instanceof Error ? e.message : "Không thể tải dự án.")).finally(() => setLoading(false)); }, []);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (query) url.searchParams.set("projectQuery", query);
+    else url.searchParams.delete("projectQuery");
+    if (filter !== "ALL") url.searchParams.set("projectStatus", filter);
+    else url.searchParams.delete("projectStatus");
+    window.history.replaceState({}, "", url);
+  }, [query, filter]);
   const visible = useMemo(() => rows.filter((row) => (filter === "ALL" || row.status === filter) && `${row.title} ${row.slug}`.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"))), [rows, filter, query]);
   const set = <K extends keyof ProjectInput>(key: K, value: ProjectInput[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const edit = (row?: ProjectListItem) => { setDraft(row ? { ...row } : empty); setMessage(""); setError(""); };
