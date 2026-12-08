@@ -47,13 +47,11 @@ let articleId = "";
 let qaRedirectSource = "";
 
 const expectedCategories = [
-  ["Tin tức", "tin-tuc", "News", "news"],
-  ["Chuỗi cung ứng", "chuoi-cung-ung", "Supply Chain", "supply-chain"],
-  ["Hoạt động GEDECO", "hoat-dong-gedeco", "GEDECO Activities", "gedeco-activities"],
-  ["Hợp tác", "hop-tac", "Partnerships", "partnerships"],
+  ["Tin tức GEDECO", "tin-tuc-gedeco", "GEDECO News", "gedeco-news"],
+  ["Dự án", "du-an", "Projects", "projects"],
   ["Kiến thức & chia sẻ", "kien-thuc-chia-se", "Knowledge & Insights", "knowledge-insights"],
-  ["Logistics", "logistics", "Logistics", "logistics"],
-  ["Thị trường", "thi-truong", "Markets", "markets"],
+  ["Nông sản Việt", "nong-san-viet", "Vietnamese agricultural products", "vietnamese-agricultural-products"],
+  ["Thương mại", "thuong-mai", "Commerce", "commerce"],
 ];
 
 const legacyRedirects = [
@@ -67,11 +65,11 @@ const legacyRedirects = [
 
 try {
   const managedCategories = await prisma.newsCategory.findMany({
-    where: { name: { in: expectedCategories.map(([name]) => name) } },
+    where: { slug: { in: expectedCategories.map(([, slug]) => slug) } },
   });
   for (const [name, slug, nameEn, slugEn] of expectedCategories) {
-    const category = managedCategories.find((item) => item.name === name);
-    assert(category, `Thiếu danh mục ${name}.`);
+    const category = managedCategories.find((item) => item.slug === slug);
+    assert(category, `Thiếu danh mục có slug ${slug}.`);
     assert.equal(category.slug, slug, `Slug tiếng Việt sai cho ${name}.`);
     assert.equal(category.nameEn, nameEn, `Tên English sai cho ${name}.`);
     assert.equal(category.slugEn, slugEn, `Slug English sai cho ${name}.`);

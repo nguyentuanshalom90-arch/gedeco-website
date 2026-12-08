@@ -32,6 +32,17 @@ export function normalizeLegacyMediaFigures(value: string) {
   return normalized;
 }
 
+/**
+ * Some older editor/translation payloads contain literal double quotes inside
+ * a double-quoted style attribute, for example `font-family: "Segoe UI"`.
+ * That makes the HTML invalid and the browser drops every style declaration
+ * after the first quote (often including font-weight). Escape only the quotes
+ * inside style values before passing the markup to the sanitizer.
+ */
+export function normalizeMalformedStyleAttributes(value: string) {
+  return value.replace(/<([a-z][^>]*?)>/gi, (tag) => tag.replace(/\sstyle="([\s\S]*?)"(?=\s+[a-zA-Z_:][-a-zA-Z0-9_:.]*\s*=|>)/g, (_match, styleValue: string) => ` style="${styleValue.replace(/"/g, "&quot;")}"`));
+}
+
 function optimizedAssetUrl(value: string) {
   return value.startsWith("/assets/") && /\.(?:png|jpe?g)$/i.test(value)
     ? value.replace(/\.(png|jpe?g)$/i, ".optimized.webp")
@@ -51,7 +62,7 @@ function isAllowedImageSource(value: string | undefined) {
 }
 
 export function sanitizeProductHtml(value: string) {
-  const normalized = normalizeLegacyMediaFigures(normalizeDecorativeUnicode(value || ""));
+  const normalized = normalizeMalformedStyleAttributes(normalizeLegacyMediaFigures(normalizeDecorativeUnicode(value || "")));
   return sanitizeHtml(normalized, {
     allowedTags: [
       "p", "div", "br", "strong", "b", "em", "i", "u", "s", "font", "span", "h2", "h3", "h4",

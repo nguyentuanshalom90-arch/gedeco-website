@@ -446,8 +446,27 @@
 
     // Prevent navigation if element is inside an <a>
     el.addEventListener('click', function (e) {
-      e.stopPropagation();
+      // Language switching is a real navigation control. It must remain
+      // clickable in CMS preview even though its visible label is discovered
+      // as editable text by the overlay.
       var anchor = el.closest('a');
+      if (anchor && anchor.closest('.language-switcher')) {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          var targetUrl = new URL(anchor.href, window.location.href);
+          sessionStorage.setItem('gedeco:language-scroll-position', JSON.stringify({
+            path: window.location.pathname,
+            targetPath: targetUrl.pathname,
+            x: window.scrollX,
+            y: window.scrollY,
+          }));
+        } catch (_) {}
+        document.documentElement.dataset.gedecoLanguageTransition = 'true';
+        window.location.assign(anchor.href);
+        return;
+      }
+      e.stopPropagation();
       if (anchor || el.closest('label')) e.preventDefault();
     }, { capture: true, signal: events.signal });
     // Do not cancel mousedown/pointerdown here: contenteditable needs the

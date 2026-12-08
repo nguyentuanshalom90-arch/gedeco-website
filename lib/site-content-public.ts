@@ -3,6 +3,7 @@ import { dynamicSeed } from "@/lib/dashboard/site-content-seed";
 import { ensureSiteContentSeeded } from "@/lib/site-content-seeding";
 import { optimizedStaticMediaUrl } from "@/lib/static-media";
 import { contentPageScope } from "@/lib/dashboard/cms-scope";
+import { syncSiteContentTranslation } from "@/lib/translation-service";
 
 export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" = "vi") {
   await ensureSiteContentSeeded();
@@ -25,8 +26,24 @@ export async function getPublicSiteContent(pageKey: string, locale: "vi" | "en" 
   if (locale === "en") {
     const translatedKeys: string[] = [];
     const ids = [...dynamicRows.map((row) => row.id), ...staticRows.map((row) => row.id)];
-    const entries = ids.length ? await prisma.translationEntry.findMany({ where: { entityType: "SITE_CONTENT", locale: "en", entityId: { in: ids }, OR: [{ status: "TRANSLATED" }, { manualOverride: true }] } }) : [];
-    const byId = new Map(entries.map((entry) => [entry.entityId, entry]));
+    let entries = ids.length ? await prisma.translationEntry.findMany({ where: { entityType: "SITE_CONTENT", locale: "en", entityId: { in: ids } } }) : [];
+    let byId = new Map(entries.map((entry) => [entry.entityId, entry]));
+    const staleRows = dynamicRows.concat(staticRows).filter((row) => {
+      const translation = byId.get(row.id);
+      return !translation || translation.status !== "TRANSLATED" || (!translation.manualOverride && translation.sourceUpdatedAt < row.updatedAt);
+    });
+    if (staleRows.length) {
+      await Promise.all(staleRows.map((row) => syncSiteContentTranslation({
+        id: row.id,
+        label: row.label,
+        value: row.value,
+        altText: row.altText || "",
+        imageCaption: row.imageCaption || "",
+        updatedAt: row.updatedAt,
+      })));
+      entries = ids.length ? await prisma.translationEntry.findMany({ where: { entityType: "SITE_CONTENT", locale: "en", entityId: { in: ids } } }) : [];
+      byId = new Map(entries.map((entry) => [entry.entityId, entry]));
+    }
     for (const row of dynamicRows) {
       const payload = byId.get(row.id)?.payload;
       if (payload && typeof payload === "object" && typeof (payload as Record<string, unknown>).value === "string") { values[`${row.sectionKey}.${row.fieldKey}`] = (payload as Record<string, string>).value; translatedKeys.push(`${row.sectionKey}.${row.fieldKey}`); }

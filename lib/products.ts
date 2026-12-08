@@ -118,14 +118,14 @@ function toEnglishView(row: any, entry?: any): EnglishProductView {
     image: optimizedStaticMediaUrl(row.imageUrl),
     imageAlt: payloadString(payload, "imageAlt", row.imageAlt || payloadString(payload, "title", row.title)),
     imageCaption: "",
-    description: sanitizeProductHtml(payloadString(payload, "description", row.description)),
+    description: sanitizeProductHtml(payloadString(payload, "description", "")),
     contentHtml: sanitizeProductHtml(payloadString(payload, "contentHtml", row.contentHtml)),
     gallery: row.gallery.sort((a: any, b: any) => a.sortOrder - b.sortOrder).map((item: any) => optimizedStaticMediaUrl(item.url)),
     galleryMedia: row.gallery.sort((a: any, b: any) => a.sortOrder - b.sortOrder).map((item: any) => ({ url: optimizedStaticMediaUrl(item.url), altText: payloadString(payload, `galleryAlt_${item.id}`, item.altText), caption: "" })),
-    // A product's short introduction is stored in `description`. Do not fall
-    // back to the Vietnamese source `summaryHtml` when the English summary is
-    // empty; use the already translated English description instead.
-    summaryHtml: sanitizeProductHtml(payloadString(payload, "summaryHtml", payloadString(payload, "description", ""))),
+    // Keep the English summary mapped to the same source field as Vietnamese.
+    // An empty Vietnamese summary must stay empty in English; never promote
+    // another field into a visible English block.
+    summaryHtml: sanitizeProductHtml(payloadString(payload, "summaryHtml", "")),
     priceText: payloadString(payload, "priceText", row.priceText),
     stockText: payloadString(payload, "stockText", row.stockText),
     shipperImage: optimizedStaticMediaUrl(row.shipperImageUrl),

@@ -38,7 +38,6 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     allowedTabs: [
       "overview",
       "posts",
-      "projects",
       "products",
       "site-content",
       "payment",
@@ -64,7 +63,6 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     allowedTabs: [
       "overview",
       "posts",
-      "projects",
       "products",
       "site-content",
       "payment",
@@ -85,7 +83,7 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
       "Toàn quyền chỉnh sửa Body các page (Trang chủ, Giới thiệu, Liên hệ...)",
       "Không được truy cập Quản lý bài viết, Sản phẩm, Thanh toán, Vận chuyển hoặc Quản trị viên",
     ],
-    allowedTabs: ["site-content", "projects"],
+    allowedTabs: ["site-content"],
     defaultTab: "site-content",
   },
   PRODUCT_MANAGER: {
@@ -101,7 +99,7 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
       "Quản lý danh mục sản phẩm song ngữ và SEO",
       "Không được truy cập Bài viết, Quản lý page, Cấu hình hoặc Quản trị viên",
     ],
-    allowedTabs: ["products", "projects"],
+    allowedTabs: ["products"],
     defaultTab: "products",
   },
   POST_MANAGER: {
@@ -117,7 +115,7 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
       "Quản lý danh mục bài viết song ngữ và tối ưu SEO",
       "Không được truy cập Sản phẩm, Quản lý page, Cấu hình hoặc Quản trị viên",
     ],
-    allowedTabs: ["posts", "projects"],
+    allowedTabs: ["posts"],
     defaultTab: "posts",
   },
 };

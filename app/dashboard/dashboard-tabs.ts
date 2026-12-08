@@ -1,7 +1,6 @@
 export const DASHBOARD_TABS = [
   "overview",
   "posts",
-  "projects",
   "products",
   "site-content",
   "payment",

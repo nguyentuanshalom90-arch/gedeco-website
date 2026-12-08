@@ -10,7 +10,6 @@ import { listPosts } from "@/lib/dashboard/post-actions";
 import { listIntegrations } from "@/lib/dashboard/integration-actions";
 import { BimiContentManager } from "./BimiContentManager";
 import { AdminUserManager } from "./AdminUserManager";
-import { ProjectManager } from "./ProjectManager";
 import { DASHBOARD_TABS, type DashboardTab } from "./dashboard-tabs";
 import {
   isTabAllowedForRole,
@@ -269,9 +268,6 @@ export function DashboardClient({
           <section className={styles.content}>
             <ContentManager />
           </section>
-        )}
-        {tab === "projects" && (
-          <section className={styles.content}><ProjectManager /></section>
         )}
         {tab === "products" && (
           <section className={styles.content}>

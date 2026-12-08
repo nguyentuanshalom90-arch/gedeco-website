@@ -1613,3 +1613,10 @@ html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .shop-produc
 html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .shop-product-card .shop-product-card-subtitle * {
   font-family: Arial, Helvetica, sans-serif !important;
 }
+
+/* Prevent users from seeing the old route's layout settle at the top while
+   the translated route is loading. The scroll position is restored once the
+   new layout is stable, then this veil is removed. */
+html[data-gedeco-language-transition="true"] body {
+  visibility: hidden;
+}

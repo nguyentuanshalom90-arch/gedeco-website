@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 function VietnamFlag() {
   return <svg className="language-flag flag-vietnam" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="1.5" fill="#DA251D" /><path fill="#FFCD00" d="m12 2.25.86 3.04 3.12.04-2.5 1.84.78 3.03L12 8.42 9.74 10.2l.78-3.03-2.5-1.84 3.12-.04L12 2.25Z" /></svg>;
@@ -67,10 +67,12 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
   const pathname = usePathname() || '/';
   const [queryString, setQueryString] = useState('');
   const scrollStorageKey = 'gedeco:language-scroll-position';
+  const routeScrollStorageKey = `gedeco:route-scroll-position:${pathname}`;
 
   const rememberScrollPosition = (event?: React.MouseEvent<HTMLAnchorElement>) => {
     const href = event?.currentTarget.getAttribute('href') || '';
     const targetPath = href.split('?')[0];
+    document.documentElement.dataset.gedecoLanguageTransition = 'true';
     sessionStorage.setItem(scrollStorageKey, JSON.stringify({ path: pathname, targetPath, x: window.scrollX, y: window.scrollY }));
   };
 
@@ -86,32 +88,90 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
   }, [pathname]);
 
   useEffect(() => {
+    const rememberRoutePosition = () => {
+      if (document.documentElement.dataset.gedecoRestoringScroll === 'true' || document.documentElement.dataset.gedecoLanguageTransition === 'true') return;
+      const position = { x: window.scrollX, y: window.scrollY };
+      sessionStorage.setItem(routeScrollStorageKey, JSON.stringify(position));
+      window.history.replaceState({ ...window.history.state, gedecoScrollPosition: position }, '', window.location.href);
+    };
+    window.addEventListener('scroll', rememberRoutePosition, { passive: true });
+    const saveRoutePosition = () => {
+      rememberRoutePosition();
+    };
+    window.addEventListener('beforeunload', saveRoutePosition);
+    return () => {
+      window.removeEventListener('scroll', rememberRoutePosition);
+      window.removeEventListener('beforeunload', saveRoutePosition);
+    };
+  }, [routeScrollStorageKey]);
+
+  useLayoutEffect(() => {
     const savedPosition = sessionStorage.getItem(scrollStorageKey);
-    if (!savedPosition) return;
+    const savedRoutePosition = sessionStorage.getItem(routeScrollStorageKey);
+    const historyRoutePosition = window.history.state?.gedecoScrollPosition as { x: number; y: number } | undefined;
+    if (!savedPosition && !savedRoutePosition && !historyRoutePosition) return;
 
     try {
-      const { path: savedPath, targetPath, x, y } = JSON.parse(savedPosition) as { path?: string; targetPath?: string; x: number; y: number };
-      const matchesTarget = Boolean(targetPath && (pathname === targetPath || pathname.startsWith(`${targetPath}/`)));
-      if (!savedPath || (!matchesTarget && normalizeLanguagePath(savedPath, routeMap) !== normalizeLanguagePath(pathname, routeMap))) return;
+      const languagePosition = savedPosition ? JSON.parse(savedPosition) as { path?: string; targetPath?: string; x: number; y: number } : null;
+      const routePosition = savedRoutePosition ? JSON.parse(savedRoutePosition) as { x: number; y: number } : historyRoutePosition || null;
+      const matchesTarget = Boolean(languagePosition?.targetPath && (pathname === languagePosition.targetPath || pathname.startsWith(`${languagePosition.targetPath}/`)));
+      const matchesLanguageRoute = Boolean(languagePosition?.path && (matchesTarget || normalizeLanguagePath(languagePosition.path, routeMap) === normalizeLanguagePath(pathname, routeMap)));
+      const position = matchesLanguageRoute ? languagePosition : routePosition;
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+        delete document.documentElement.dataset.gedecoLanguageTransition;
+        return;
+      }
       const root = document.documentElement;
       const previousScrollBehavior = root.style.scrollBehavior;
+      const previousOverflowAnchor = root.style.overflowAnchor;
       const previousRestoration = history.scrollRestoration;
       history.scrollRestoration = 'manual';
       root.style.scrollBehavior = 'auto';
-      const restore = () => window.scrollTo({ left: x, top: y, behavior: 'auto' });
-      // The translated page can hydrate and load images after the route change.
-      // Re-apply the saved position while its layout settles, then release it.
-      [0, 80, 180, 350, 650, 1000].forEach((delay) => window.setTimeout(restore, delay));
-      window.setTimeout(() => {
+      root.style.overflowAnchor = 'none';
+      root.dataset.gedecoRestoringScroll = 'true';
+      // Keep the new route visually hidden while fonts/images settle, then
+      // restore the position once. Repeated scrollTo calls during layout
+      // changes are what caused the visible jump on long pages.
+      let finished = false;
+      const restore = () => window.scrollTo({ left: position.x, top: position.y, behavior: 'auto' });
+      const fallback = window.setTimeout(() => finish(), 2200);
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(fallback);
         restore();
-        sessionStorage.removeItem(scrollStorageKey);
-        root.style.scrollBehavior = previousScrollBehavior;
-        history.scrollRestoration = previousRestoration;
-      }, 1200);
+        window.requestAnimationFrame(() => {
+          restore();
+          window.requestAnimationFrame(() => {
+            if (matchesLanguageRoute) sessionStorage.removeItem(scrollStorageKey);
+            root.style.scrollBehavior = previousScrollBehavior;
+            root.style.overflowAnchor = previousOverflowAnchor;
+            delete root.dataset.gedecoRestoringScroll;
+            delete root.dataset.gedecoLanguageTransition;
+            history.scrollRestoration = previousRestoration;
+          });
+        });
+      };
+      const waitForLayout = async () => {
+        try {
+          const pendingImages = Array.from(document.images)
+            .filter((image) => !image.complete)
+            .map((image) => image.decode?.().catch(() => undefined));
+          await Promise.race([
+            Promise.all([document.fonts?.ready, ...pendingImages]),
+            new Promise((resolve) => window.setTimeout(resolve, 1200)),
+          ]);
+        } catch {
+          // The fallback below still restores safely if a font/image fails.
+        }
+        window.requestAnimationFrame(() => window.requestAnimationFrame(finish));
+      };
+      void waitForLayout();
     } catch {
       sessionStorage.removeItem(scrollStorageKey);
+      delete document.documentElement.dataset.gedecoLanguageTransition;
     }
-  }, [pathname]);
+  }, [pathname, routeScrollStorageKey]);
   const translatePath = (path: string, toEnglish: boolean) => { const entries = Object.entries(routeMap); const match = entries.find(([vi, en]) => path === (toEnglish ? vi : en) || path.startsWith(`${toEnglish ? vi : en}/`)); if (!match) return path; const from = toEnglish ? match[0] : match[1]; const to = toEnglish ? match[1] : match[0]; return `${to}${path.slice(from.length)}`; };
   const basePath = pathname.replace(/^\/en(?=\/|$)/, '') || '/';
   const vietnamesePath = translatePath(basePath, false);
@@ -130,7 +190,7 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
   if (translatedCategory) query.set('category', translatedCategory); else query.delete('category');
   const querySuffix = query.toString() ? `?${query.toString()}` : '';
   return <div className="language-switcher" aria-label="Language switcher">
-    {english ? (resolvedVietnamesePath ? <Link scroll={false} onPointerDown={rememberScrollPosition} onClick={rememberScrollPosition} className="language-option language-option-vietnamese" href={`${resolvedVietnamesePath}${querySuffix}`} aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></Link> : <span className="language-option language-option-vietnamese unavailable" aria-label="Chưa có bản tiếng Việt" aria-disabled="true"><VietnamFlag /><span>VI</span></span>) : <span className="language-option language-option-vietnamese current" aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></span>}
-    {english ? <span className="language-option language-option-english current" aria-label="English"><UnitedKingdomFlag /><span>EN</span></span> : (englishPath ? <Link scroll={false} onPointerDown={rememberScrollPosition} onClick={rememberScrollPosition} className="language-option language-option-english" href={`${englishPath}${querySuffix}`} aria-label="English"><UnitedKingdomFlag /><span>EN</span></Link> : <span className="language-option language-option-english unavailable" aria-label="English chưa có bản dịch" aria-disabled="true"><UnitedKingdomFlag /><span>EN</span></span>)}
+    {english ? (resolvedVietnamesePath ? <Link scroll={false} onClick={rememberScrollPosition} className="language-option language-option-vietnamese" href={`${resolvedVietnamesePath}${querySuffix}`} aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></Link> : <span className="language-option language-option-vietnamese unavailable" aria-label="Chưa có bản tiếng Việt" aria-disabled="true"><VietnamFlag /><span>VI</span></span>) : <span className="language-option language-option-vietnamese current" aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></span>}
+    {english ? <span className="language-option language-option-english current" aria-label="English"><UnitedKingdomFlag /><span>EN</span></span> : (englishPath ? <Link scroll={false} onClick={rememberScrollPosition} className="language-option language-option-english" href={`${englishPath}${querySuffix}`} aria-label="English"><UnitedKingdomFlag /><span>EN</span></Link> : <span className="language-option language-option-english unavailable" aria-label="English chưa có bản dịch" aria-disabled="true"><UnitedKingdomFlag /><span>EN</span></span>)}
   </div>;
 }

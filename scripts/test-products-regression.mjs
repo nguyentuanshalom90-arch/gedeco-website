@@ -67,12 +67,13 @@ try {
 
   await prisma.translationEntry.update({
     where: { entityType_entityId_locale: { entityType: "PRODUCT", entityId: productId, locale: "en" } },
-    data: { status: "TRANSLATED", manualOverride: true, provider: "manual", errorMessage: null, translatedAt: new Date(), payload: { title: "Approved English product", description: "Approved description", summaryHtml: `<p onmouseover="alert(1)">Approved summary</p>`, contentHtml: `<h2>Approved detail</h2><script>alert(2)</script>`, imageAlt: "Approved image alt", shipperImageAlt: "Approved delivery image alt", shipperImageCaption: "Approved delivery caption", metaTitle: "Approved English product", metaDescription: "Approved description" } },
+    data: { status: "TRANSLATED", manualOverride: true, provider: "manual", errorMessage: null, translatedAt: new Date(), payload: { title: "Approved English product", description: "Approved description", summaryHtml: "", contentHtml: `<h2>Approved detail</h2><script>alert(2)</script>`, imageAlt: "Approved image alt", shipperImageAlt: "Approved delivery image alt", shipperImageCaption: "Approved delivery caption", metaTitle: "Approved English product", metaDescription: "Approved description" } },
   });
   const translatedResponse = await fetch(`${baseUrl}${enPath}`, { redirect: "manual" });
   const translatedHtml = await translatedResponse.text();
   assert(translatedResponse.status === 200, `Bản English đã duyệt trả ${translatedResponse.status}.`);
   assert(translatedHtml.includes("Approved English product") && translatedHtml.includes("Approved detail"), "Bản English đã duyệt không hiển thị.");
+  assert(!translatedHtml.includes('class="shop-summary-html"'), "English đã tự ý hiển thị summary khi trường nguồn rỗng.");
   assert(!translatedHtml.includes("onmouseover=\"alert(1)\"") && !translatedHtml.includes("<script>alert(2)</script>"), "HTML English nguy hiểm chưa bị loại.");
   assert(translatedHtml.includes('alt="Approved delivery image alt"') && !translatedHtml.includes('title="Approved delivery caption"'), "Caption ảnh giao hàng English vẫn đi ra frontend.");
   assert(translatedHtml.includes(`hrefLang="vi" href="https://gedeco.vn${viPath}"`) && translatedHtml.includes(`href="${viPath}"`), "Hreflang hoặc language switcher English không trỏ về URL VI thực tế.");

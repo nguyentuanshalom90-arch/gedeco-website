@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sanitizeProductHtml } from "@/lib/sanitize-product-html";
 
 type TranslationPayload = Record<string, string>;
 
@@ -99,6 +100,21 @@ function limitSeoText(value: string, maxLength: number) {
   return value.trim().slice(0, maxLength).trim();
 }
 
+function preserveSourceCase(source: string, translated: string) {
+  const sourceLetters = source.match(/\p{L}/gu) || [];
+  if (!sourceLetters.length || !translated.trim()) return translated;
+  const sourceUpper = source === source.toLocaleUpperCase("vi");
+  const sourceLower = source === source.toLocaleLowerCase("vi");
+  if (sourceUpper) return translated.toLocaleUpperCase("en");
+  if (sourceLower) return translated.toLocaleLowerCase("en");
+  if (translated === translated.toLocaleUpperCase("en")) {
+    const lower = translated.toLocaleLowerCase("en");
+    const firstLetter = lower.search(/\p{L}/u);
+    return firstLetter < 0 ? lower : lower.slice(0, firstLetter) + lower[firstLetter].toLocaleUpperCase("en") + lower.slice(firstLetter + 1);
+  }
+  return translated;
+}
+
 type TranslationProviderConfig = {
   provider: "libretranslate" | "google-cloud-translation" | "google-gtx";
   baseUrl: string;
@@ -143,7 +159,7 @@ async function translateText(text: string, config: TranslationProviderConfig) {
             ? payload[0].filter((part): part is unknown[] => Array.isArray(part)).map((part) => typeof part[0] === "string" ? part[0] : "").join("")
             : "";
           if (!translated.trim()) throw new Error("Google Translation không trả về bản dịch English.");
-          return translated;
+          return preserveSourceCase(text, translated);
         }
         lastError = `Google Translation trả về ${response.status}.`;
         if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 3) throw new Error(lastError);
@@ -167,7 +183,7 @@ async function translateText(text: string, config: TranslationProviderConfig) {
     if (!response.ok) throw new Error(payload.error?.message || `Google Translation trả về ${response.status}.`);
     const translated = payload.data?.translations?.[0]?.translatedText?.trim();
     if (!translated) throw new Error("Google Translation không trả về bản dịch English.");
-    return translated;
+    return preserveSourceCase(text, translated);
   }
 
   const form = new URLSearchParams({ q: text, source: "vi", target: "en", format: "text" });
@@ -183,7 +199,7 @@ async function translateText(text: string, config: TranslationProviderConfig) {
   if (!response.ok) throw new Error(payload.error || `LibreTranslate trả về ${response.status}.`);
   const translated = payload.translatedText?.trim();
   if (!translated) throw new Error("LibreTranslate không trả về bản dịch English.");
-  return translated;
+  return preserveSourceCase(text, translated);
 }
 
 export async function translateAutomatically(text: string) {
@@ -207,29 +223,18 @@ async function translateMany(texts: string[], config: TranslationProviderConfig,
 
 async function translateHtml(html: string, config: TranslationProviderConfig) {
   if (!html.trim()) return html;
-  if (config.provider === "libretranslate") {
-    const form = new URLSearchParams({ q: html, source: "vi", target: "en", format: "html" });
-    if (config.key) form.set("api_key", config.key);
-    const response = await fetch(`${config.baseUrl}/translate`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { translatedText?: string; error?: string };
-    if (!response.ok) throw new Error(payload.error || `LibreTranslate trả về ${response.status}.`);
-    const translated = payload.translatedText?.trim();
-    if (!translated) throw new Error("LibreTranslate không trả về bản dịch HTML English.");
-    return translated;
-  }
-  const parts = html.split(/(<[^>]+>)/g);
+  // Normalize the source markup before sending text nodes to the provider.
+  // Legacy editor records can contain malformed quoted styles; translating
+  // that raw string lets the provider leak attribute fragments into visible
+  // text (for example `Roman">` or `password?`).
+  const sourceHtml = sanitizeProductHtml(html);
+  const parts = sourceHtml.split(/(<[^>]+>)/g);
   const translated: string[] = [];
   for (const part of parts) {
     if (!part || /^<[^>]+>$/.test(part) || !part.trim()) translated.push(part);
     else translated.push(await translateText(part, config));
   }
-  return translated.join("");
+  return sanitizeProductHtml(translated.join(""));
 }
 
 export async function translateProduct(source: ProductSource) {
@@ -308,10 +313,10 @@ async function saveFailure(entityType: TranslationEntityType, entityId: string, 
   });
 }
 
-async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_CHROME", source: SimpleContentSource) {
+async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_CHROME", source: SimpleContentSource, options?: { force?: boolean }) {
   const sourceHash = hashSource({ label: source.label, value: source.value, altText: source.altText || "", imageCaption: source.imageCaption || "", h1: source.h1 || "", metaTitle: source.metaTitle || "", metaDescription: source.metaDescription || "" });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType, entityId: source.id, locale: "en" } } });
-  if (current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
+  if (!options?.force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
   try {
     const config = getProviderConfig();
     const [label, value, altText, imageCaption, h1, metaTitle, metaDescription] = await Promise.all([
@@ -333,12 +338,12 @@ async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_C
   }
 }
 
-export function syncSiteContentTranslation(source: SimpleContentSource) {
-  return syncSimpleContentTranslation("SITE_CONTENT", source);
+export function syncSiteContentTranslation(source: SimpleContentSource, options?: { force?: boolean }) {
+  return syncSimpleContentTranslation("SITE_CONTENT", source, options);
 }
 
-export function syncSiteChromeTranslation(source: SimpleContentSource) {
-  return syncSimpleContentTranslation("SITE_CHROME", source);
+export function syncSiteChromeTranslation(source: SimpleContentSource, options?: { force?: boolean }) {
+  return syncSimpleContentTranslation("SITE_CHROME", source, options);
 }
 
 export async function syncProductTranslation(source: ProductSource, options?: { force?: boolean }) {

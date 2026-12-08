@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { listEnglishArticles } from "@/lib/public-news";
 import { optimizedStaticMediaUrl } from "@/lib/static-media";
 
 export const projectFallbacks = [
@@ -11,14 +12,43 @@ export type FeaturedProject = { id: string; title: string; excerpt: string; cont
 export const visibleProjectWhere = () => ({ OR: [{ status: "PUBLISHED" as const }, { status: "SCHEDULED" as const, publishedAt: { lte: new Date() } }] });
 
 export async function listFeaturedProjects(language: "vi" | "en" = "vi"): Promise<FeaturedProject[]> {
-  const rows = await prisma.project.findMany({ where: visibleProjectWhere(), orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }], take: 3 });
-  const translations = language === "en" && rows.length ? await prisma.translationEntry.findMany({ where: { entityType: "PROJECT", locale: "en", entityId: { in: rows.map((row) => row.id) }, status: "TRANSLATED" } }) : [];
-  const byId = new Map(translations.map((translation) => [translation.entityId, translation]));
-  return rows.map((row) => {
-    const payload = byId.get(row.id)?.payload && typeof byId.get(row.id)?.payload === "object" && !Array.isArray(byId.get(row.id)?.payload) ? byId.get(row.id)!.payload as Record<string, unknown> : {};
-    const title = language === "en" && typeof payload.title === "string" && payload.title.trim() ? payload.title : row.title;
-    const excerpt = language === "en" && typeof payload.excerpt === "string" ? payload.excerpt : row.excerpt || "";
-    const slug = language === "en" ? byId.get(row.id)?.slug || row.slug : row.slug;
-    return { id: row.id, title, excerpt, content: language === "en" && typeof payload.content === "string" ? payload.content : row.content || excerpt, slug, href: language === "en" ? `/en/projects/${slug}` : `/du-an/${slug}`, imageUrl: optimizedStaticMediaUrl(row.imageUrl) || "/assets/service-export.optimized.webp", imageAlt: language === "en" && typeof payload.imageAlt === "string" ? payload.imageAlt : row.imageAlt || title, imageCaption: language === "en" && typeof payload.imageCaption === "string" ? payload.imageCaption : row.imageCaption || "", category: language === "en" ? "PROJECT" : "DỰ ÁN", date: (row.publishedAt || row.createdAt).toLocaleDateString(language === "en" ? "en-GB" : "vi-VN") };
+  const category = await prisma.newsCategory.findUnique({ where: { slug: "du-an" } });
+  if (!category) return [];
+  if (language === "en") {
+    return (await listEnglishArticles(category.id)).slice(0, 3).map((article) => ({
+      id: article.source.id,
+      title: article.title,
+      excerpt: article.excerpt,
+      content: article.content,
+      slug: article.slug,
+      href: `/en/news/${article.slug}`,
+      imageUrl: article.source.imageUrl || "/assets/service-export.optimized.webp",
+      imageAlt: article.imageAlt,
+      imageCaption: article.imageCaption,
+      category: article.category,
+      date: (article.source.publishedAt || article.source.scheduledAt || article.source.createdAt).toLocaleDateString("en-GB"),
+    }));
+  }
+  const rows = await prisma.newsArticle.findMany({
+    where: { categoryId: category.id, ...visibleArticleWhereForProjects() },
+    orderBy: [{ isFeatured: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
+    take: 3,
   });
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    excerpt: row.excerpt || "",
+    content: row.content || row.excerpt || "",
+    slug: row.slug,
+    href: `/tin-tuc/${row.slug}`,
+    imageUrl: optimizedStaticMediaUrl(row.imageUrl) || "/assets/service-export.optimized.webp",
+    imageAlt: row.imageAlt || row.title,
+    imageCaption: row.imageCaption || "",
+    category: row.category,
+    date: (row.publishedAt || row.scheduledAt || row.createdAt).toLocaleDateString("vi-VN"),
+  }));
+}
+
+function visibleArticleWhereForProjects() {
+  return { OR: [{ status: "PUBLISHED" as const }, { status: "SCHEDULED" as const, scheduledAt: { lte: new Date() } }] };
 }
