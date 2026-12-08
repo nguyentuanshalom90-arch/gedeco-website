@@ -47,14 +47,14 @@ function preserveCurrentPageDuringLanguageSwitch() {
   snapshot.id = languageSnapshotId;
   snapshot.setAttribute('aria-hidden', 'true');
   snapshot.style.cssText = 'position:fixed;inset:0;z-index:2147483646;overflow:hidden;pointer-events:none;background:#fff;';
-  const body = document.body.cloneNode(true) as HTMLElement;
-  body.removeAttribute('id');
-  body.style.transform = `translateY(-${window.scrollY}px)`;
-  body.style.transformOrigin = 'top left';
-  body.style.width = '100%';
-  body.style.margin = '0';
-  body.style.pointerEvents = 'none';
-  snapshot.appendChild(body);
+  const content = document.createElement('div');
+  content.className = document.body.className;
+  content.style.cssText = `position:absolute;left:0;top:0;width:100%;transform:translateY(-${window.scrollY}px);transform-origin:top left;pointer-events:none;`;
+  for (const child of Array.from(document.body.children)) {
+    if (child.id === languageSnapshotId) continue;
+    content.appendChild(child.cloneNode(true));
+  }
+  snapshot.appendChild(content);
   document.body.appendChild(snapshot);
 }
 
