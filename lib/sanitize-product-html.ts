@@ -62,7 +62,11 @@ function isAllowedImageSource(value: string | undefined) {
 }
 
 export function sanitizeProductHtml(value: string) {
-  const normalized = normalizeMalformedStyleAttributes(normalizeLegacyMediaFigures(normalizeDecorativeUnicode(value || "")));
+  const normalized = normalizeMalformedStyleAttributes(normalizeLegacyMediaFigures(normalizeDecorativeUnicode(value || "")))
+    // Older translation records leaked malformed style fragments into visible
+    // text. Remove only the known parser artefacts, never ordinary content.
+    .replace(/\s*password\?\s*(?=<\/p>|<\/h[1-6]>|$)/gi, "")
+    .replace(/\s*Roman(?:\\?"|&quot;)?\s*(?=<|$)/gi, "");
   return sanitizeHtml(normalized, {
     allowedTags: [
       "p", "div", "br", "strong", "b", "em", "i", "u", "s", "font", "span", "h2", "h3", "h4",

@@ -101,17 +101,8 @@ function limitSeoText(value: string, maxLength: number) {
 }
 
 function preserveSourceCase(source: string, translated: string) {
-  const sourceLetters = source.match(/\p{L}/gu) || [];
-  if (!sourceLetters.length || !translated.trim()) return translated;
-  const sourceUpper = source === source.toLocaleUpperCase("vi");
-  const sourceLower = source === source.toLocaleLowerCase("vi");
-  if (sourceUpper) return translated.toLocaleUpperCase("en");
-  if (sourceLower) return translated.toLocaleLowerCase("en");
-  if (translated === translated.toLocaleUpperCase("en")) {
-    const lower = translated.toLocaleLowerCase("en");
-    const firstLetter = lower.search(/\p{L}/u);
-    return firstLetter < 0 ? lower : lower.slice(0, firstLetter) + lower[firstLetter].toLocaleUpperCase("en") + lower.slice(firstLetter + 1);
-  }
+  // Keep the translation provider's casing. Presentation/content attributes
+  // must not be rewritten by the translation layer.
   return translated;
 }
 

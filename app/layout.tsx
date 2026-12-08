@@ -45,9 +45,25 @@ export default async function RootLayout({
       addressCountry: "VN",
     },
   };
+  const restoreScrollBeforePaint = `
+    (() => {
+      try {
+        const raw = sessionStorage.getItem('gedeco:language-scroll-position');
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        const targetPath = typeof saved?.targetPath === 'string' ? saved.targetPath : '';
+        const y = Number(saved?.y);
+        const currentPath = window.location.pathname;
+        if (targetPath && Number.isFinite(y) && y > 0 && (currentPath === targetPath || currentPath.startsWith(targetPath + '/'))) {
+          document.documentElement.dataset.gedecoRestoringScroll = 'true';
+        }
+      } catch {}
+    })();
+  `;
   return (
     <html lang={language}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: restoreScrollBeforePaint }} />
         <LanguageAwareSkipLink />
         {children}
         <CmsAutoTextRuntime />

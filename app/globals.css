@@ -1620,3 +1620,6 @@ html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .shop-produc
 html[data-gedeco-language-transition="true"] body {
   visibility: hidden;
 }
+html[data-gedeco-restoring-scroll="true"] body { visibility: hidden; }
+.shop-product-body h3,
+.shop-detail-summary h1 { text-transform: none !important; }
