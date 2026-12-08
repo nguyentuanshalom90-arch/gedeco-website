@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useState } from 'react';
 
 function VietnamFlag() {
@@ -64,6 +64,7 @@ const routeMap: Record<string, string> = { '/gioi-thieu': '/about', '/tin-tuc/da
 
 export function LanguageSwitcher({ english = false, alternateEnglishPath, alternateVietnamesePath }: { english?: boolean; alternateEnglishPath?: string | null; alternateVietnamesePath?: string | null }) {
   const pathname = usePathname() || '/';
+  const router = useRouter();
   const [queryString, setQueryString] = useState('');
   const scrollStorageKey = 'gedeco:language-scroll-position';
   const routeScrollStorageKey = `gedeco:route-scroll-position:${pathname}`;
@@ -73,6 +74,17 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
     const targetPath = href.split('?')[0];
     document.documentElement.dataset.gedecoLanguageTransition = 'true';
     sessionStorage.setItem(scrollStorageKey, JSON.stringify({ path: pathname, targetPath, x: window.scrollX, y: window.scrollY }));
+  };
+
+  const switchLanguage = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const href = event.currentTarget.getAttribute('href');
+    if (!href || href.startsWith('#') || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    rememberScrollPosition(event);
+    // Soft navigation keeps the current document alive. The App Router fetches
+    // the translated RSC payload and swaps the rendered tree without a full
+    // browser reload or losing the current scroll position.
+    router.push(href, { scroll: false });
   };
 
   useEffect(() => {
@@ -189,7 +201,7 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
   if (translatedCategory) query.set('category', translatedCategory); else query.delete('category');
   const querySuffix = query.toString() ? `?${query.toString()}` : '';
   return <div className="language-switcher" aria-label="Language switcher">
-    {english ? (resolvedVietnamesePath ? <a onClick={rememberScrollPosition} className="language-option language-option-vietnamese" href={`${resolvedVietnamesePath}${querySuffix}`} aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></a> : <span className="language-option language-option-vietnamese unavailable" aria-label="Chưa có bản tiếng Việt" aria-disabled="true"><VietnamFlag /><span>VI</span></span>) : <span className="language-option language-option-vietnamese current" aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></span>}
-    {english ? <span className="language-option language-option-english current" aria-label="English"><UnitedKingdomFlag /><span>EN</span></span> : (englishPath ? <a onClick={rememberScrollPosition} className="language-option language-option-english" href={`${englishPath}${querySuffix}`} aria-label="English"><UnitedKingdomFlag /><span>EN</span></a> : <span className="language-option language-option-english unavailable" aria-label="English chưa có bản dịch" aria-disabled="true"><UnitedKingdomFlag /><span>EN</span></span>)}
+    {english ? (resolvedVietnamesePath ? <a onClick={switchLanguage} className="language-option language-option-vietnamese" href={`${resolvedVietnamesePath}${querySuffix}`} aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></a> : <span className="language-option language-option-vietnamese unavailable" aria-label="Chưa có bản tiếng Việt" aria-disabled="true"><VietnamFlag /><span>VI</span></span>) : <span className="language-option language-option-vietnamese current" aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></span>}
+    {english ? <span className="language-option language-option-english current" aria-label="English"><UnitedKingdomFlag /><span>EN</span></span> : (englishPath ? <a onClick={switchLanguage} className="language-option language-option-english" href={`${englishPath}${querySuffix}`} aria-label="English"><UnitedKingdomFlag /><span>EN</span></a> : <span className="language-option language-option-english unavailable" aria-label="English chưa có bản dịch" aria-disabled="true"><UnitedKingdomFlag /><span>EN</span></span>)}
   </div>;
 }
