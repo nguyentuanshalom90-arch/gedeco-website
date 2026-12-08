@@ -35,6 +35,29 @@ const productEnglishSlugs: Record<string, string> = {
 
 const productSourceByEnglishSlug = Object.fromEntries(Object.entries(productEnglishSlugs).map(([source, english]) => [english, source]));
 
+const languageSnapshotId = 'gedeco-language-transition-snapshot';
+
+function removeLanguageSnapshot() {
+  document.getElementById(languageSnapshotId)?.remove();
+}
+
+function preserveCurrentPageDuringLanguageSwitch() {
+  removeLanguageSnapshot();
+  const snapshot = document.createElement('div');
+  snapshot.id = languageSnapshotId;
+  snapshot.setAttribute('aria-hidden', 'true');
+  snapshot.style.cssText = 'position:fixed;inset:0;z-index:2147483646;overflow:hidden;pointer-events:none;background:#fff;';
+  const body = document.body.cloneNode(true) as HTMLElement;
+  body.removeAttribute('id');
+  body.style.transform = `translateY(-${window.scrollY}px)`;
+  body.style.transformOrigin = 'top left';
+  body.style.width = '100%';
+  body.style.margin = '0';
+  body.style.pointerEvents = 'none';
+  snapshot.appendChild(body);
+  document.body.appendChild(snapshot);
+}
+
 function translateProductPath(path: string, toEnglish: boolean) {
   if (toEnglish) {
     const match = path.match(/^\/san-pham\/(?:trong-nuoc|xuat-khau)\/([^/]+)$/) || path.match(/^\/san-pham\/([^/]+)$/);
@@ -81,6 +104,7 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
     if (!href || href.startsWith('#') || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     rememberScrollPosition(event);
+    preserveCurrentPageDuringLanguageSwitch();
     // Soft navigation keeps the current document alive. The App Router fetches
     // the translated RSC payload and swaps the rendered tree without a full
     // browser reload or losing the current scroll position.
@@ -129,6 +153,7 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
       const matchesLanguageRoute = Boolean(languagePosition?.path && (matchesTarget || normalizeLanguagePath(languagePosition.path, routeMap) === normalizeLanguagePath(pathname, routeMap)));
       const position = matchesLanguageRoute ? languagePosition : routePosition;
       if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+        removeLanguageSnapshot();
         delete document.documentElement.dataset.gedecoLanguageTransition;
         return;
       }
@@ -154,6 +179,7 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
         window.requestAnimationFrame(() => {
           restore();
           window.requestAnimationFrame(() => {
+            removeLanguageSnapshot();
             if (matchesLanguageRoute) sessionStorage.removeItem(scrollStorageKey);
             root.style.scrollBehavior = previousScrollBehavior;
             root.style.overflowAnchor = previousOverflowAnchor;
@@ -180,6 +206,7 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
       void waitForLayout();
     } catch {
       sessionStorage.removeItem(scrollStorageKey);
+      removeLanguageSnapshot();
       delete document.documentElement.dataset.gedecoLanguageTransition;
     }
   }, [pathname, routeScrollStorageKey]);
