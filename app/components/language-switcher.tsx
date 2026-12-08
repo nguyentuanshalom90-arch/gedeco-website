@@ -55,7 +55,9 @@ function preserveCurrentPageDuringLanguageSwitch() {
     content.appendChild(child.cloneNode(true));
   }
   snapshot.appendChild(content);
-  document.body.appendChild(snapshot);
+  // The App Router reconciles the body children during navigation, so keep
+  // the snapshot as an html-level sibling that React does not own.
+  document.documentElement.appendChild(snapshot);
 }
 
 function translateProductPath(path: string, toEnglish: boolean) {
