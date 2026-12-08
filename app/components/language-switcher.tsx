@@ -200,8 +200,20 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
   const query = new URLSearchParams(queryString);
   if (translatedCategory) query.set('category', translatedCategory); else query.delete('category');
   const querySuffix = query.toString() ? `?${query.toString()}` : '';
+  useEffect(() => {
+    // Warm the translated RSC route before the user clicks. This keeps the
+    // current document visible while the next language tree is prepared.
+    const target = english ? resolvedVietnamesePath : englishPath;
+    if (target) void router.prefetch(`${target}${querySuffix}`);
+  }, [english, englishPath, querySuffix, resolvedVietnamesePath, router]);
+
+  const prefetchLanguageRoute = (event: React.SyntheticEvent<HTMLAnchorElement>) => {
+    const href = event.currentTarget.getAttribute('href');
+    if (href) void router.prefetch(href);
+  };
+
   return <div className="language-switcher" aria-label="Language switcher">
-    {english ? (resolvedVietnamesePath ? <a onClick={switchLanguage} className="language-option language-option-vietnamese" href={`${resolvedVietnamesePath}${querySuffix}`} aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></a> : <span className="language-option language-option-vietnamese unavailable" aria-label="Chưa có bản tiếng Việt" aria-disabled="true"><VietnamFlag /><span>VI</span></span>) : <span className="language-option language-option-vietnamese current" aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></span>}
-    {english ? <span className="language-option language-option-english current" aria-label="English"><UnitedKingdomFlag /><span>EN</span></span> : (englishPath ? <a onClick={switchLanguage} className="language-option language-option-english" href={`${englishPath}${querySuffix}`} aria-label="English"><UnitedKingdomFlag /><span>EN</span></a> : <span className="language-option language-option-english unavailable" aria-label="English chưa có bản dịch" aria-disabled="true"><UnitedKingdomFlag /><span>EN</span></span>)}
+    {english ? (resolvedVietnamesePath ? <a onMouseEnter={prefetchLanguageRoute} onFocus={prefetchLanguageRoute} onClick={switchLanguage} className="language-option language-option-vietnamese" href={`${resolvedVietnamesePath}${querySuffix}`} aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></a> : <span className="language-option language-option-vietnamese unavailable" aria-label="Chưa có bản tiếng Việt" aria-disabled="true"><VietnamFlag /><span>VI</span></span>) : <span className="language-option language-option-vietnamese current" aria-label="Tiếng Việt"><VietnamFlag /><span>VI</span></span>}
+    {english ? <span className="language-option language-option-english current" aria-label="English"><UnitedKingdomFlag /><span>EN</span></span> : (englishPath ? <a onMouseEnter={prefetchLanguageRoute} onFocus={prefetchLanguageRoute} onClick={switchLanguage} className="language-option language-option-english" href={`${englishPath}${querySuffix}`} aria-label="English"><UnitedKingdomFlag /><span>EN</span></a> : <span className="language-option language-option-english unavailable" aria-label="English chưa có bản dịch" aria-disabled="true"><UnitedKingdomFlag /><span>EN</span></span>)}
   </div>;
 }
