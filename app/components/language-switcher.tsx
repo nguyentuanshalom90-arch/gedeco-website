@@ -68,8 +68,10 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
   const [queryString, setQueryString] = useState('');
   const scrollStorageKey = 'gedeco:language-scroll-position';
 
-  const rememberScrollPosition = () => {
-    sessionStorage.setItem(scrollStorageKey, JSON.stringify({ path: pathname, x: window.scrollX, y: window.scrollY }));
+  const rememberScrollPosition = (event?: React.MouseEvent<HTMLAnchorElement>) => {
+    const href = event?.currentTarget.getAttribute('href') || '';
+    const targetPath = href.split('?')[0];
+    sessionStorage.setItem(scrollStorageKey, JSON.stringify({ path: pathname, targetPath, x: window.scrollX, y: window.scrollY }));
   };
 
   useEffect(() => {
@@ -88,8 +90,9 @@ export function LanguageSwitcher({ english = false, alternateEnglishPath, altern
     if (!savedPosition) return;
 
     try {
-      const { path: savedPath, x, y } = JSON.parse(savedPosition) as { path?: string; x: number; y: number };
-      if (!savedPath || normalizeLanguagePath(savedPath, routeMap) !== normalizeLanguagePath(pathname, routeMap)) return;
+      const { path: savedPath, targetPath, x, y } = JSON.parse(savedPosition) as { path?: string; targetPath?: string; x: number; y: number };
+      const matchesTarget = Boolean(targetPath && (pathname === targetPath || pathname.startsWith(`${targetPath}/`)));
+      if (!savedPath || (!matchesTarget && normalizeLanguagePath(savedPath, routeMap) !== normalizeLanguagePath(pathname, routeMap))) return;
       const root = document.documentElement;
       const previousScrollBehavior = root.style.scrollBehavior;
       const previousRestoration = history.scrollRestoration;
