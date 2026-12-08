@@ -65,7 +65,7 @@ export function sanitizeProductHtml(value: string) {
   const normalized = normalizeMalformedStyleAttributes(normalizeLegacyMediaFigures(normalizeDecorativeUnicode(value || "")))
     // Older translation records leaked malformed style fragments into visible
     // text. Remove only the known parser artefacts, never ordinary content.
-    .replace(/\s*password\?/gi, "")
+    .replace(/\s*password\b[?.!,:;]?/gi, "")
     .replace(/\s+Roman["']?(?:&gt;|>)/gi, "");
   return sanitizeHtml(normalized, {
     allowedTags: [
