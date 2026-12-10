@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ContactActions } from "./contact-actions";
 import { LanguageSwitcher } from "./language-switcher";
@@ -733,9 +733,9 @@ export function InnerHero({
       {imageCaption ? <span className="sr-only">{imageCaption}</span> : null}
       <div className="inner-hero-foot-overlay">
         <div className="container">
-          {eyebrow ? <p className="eyebrow" data-cms-key={eyebrowCmsKey}>{eyebrow}</p> : null}
-          {title ? <h1 data-cms-key={titleCmsKey}>{title}</h1> : null}
-          {subtitle ? <p className="inner-hero-subtitle" data-cms-key={subtitleCmsKey}>{subtitle}</p> : null}
+          {eyebrow ? <p className="eyebrow" data-cms-key={eyebrowCmsKey} dangerouslySetInnerHTML={{ __html: sanitizeProductHtml(eyebrow) }} /> : null}
+          {title ? <h1 data-cms-key={titleCmsKey} dangerouslySetInnerHTML={{ __html: sanitizeProductHtml(title) }} /> : null}
+          {subtitle ? <p className="inner-hero-subtitle" data-cms-key={subtitleCmsKey} dangerouslySetInnerHTML={{ __html: sanitizeProductHtml(subtitle) }} /> : null}
         </div>
       </div>
     </section>
@@ -747,6 +747,7 @@ export function InnerPage({
   active,
   pageClass = "",
   language = "vi",
+  textStyles = {},
   alternateEnglishPath,
   alternateVietnamesePath,
 }: {
@@ -754,11 +755,35 @@ export function InnerPage({
   active: string;
   pageClass?: string;
   language?: "vi" | "en";
+  textStyles?: Record<string, string | null | undefined>;
   alternateEnglishPath?: string | null;
   alternateVietnamesePath?: string | null;
 }) {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.gedecoRenderedLanguage = language;
+    return () => {
+      delete document.documentElement.dataset.gedecoRenderedLanguage;
+    };
+  }, [language]);
+  const cssRules = Object.entries(textStyles).flatMap(([key, serialized]) => {
+    if (!serialized || key.startsWith("static.") || key.includes("::")) return [];
+    try {
+      const parsed = JSON.parse(serialized) as Record<string, string>;
+      const declarations = [
+        ["font-family", parsed.fontFamily], ["font-size", parsed.fontSize], ["color", parsed.color],
+        ["font-weight", parsed.fontWeight], ["font-style", parsed.fontStyle], ["text-decoration", parsed.textDecoration],
+        ["text-decoration-color", parsed.textDecorationColor || (parsed.textDecoration?.includes("underline") ? parsed.color : "")],
+        ["text-align", parsed.textAlign], ["line-height", parsed.lineHeight],
+      ].filter(([, value]) => value).map(([property, value]) => `${property}:${String(value).replace(/[;{}<>]/g, "") } !important`).join(";");
+      const safeKey = key.replace(/[^a-zA-Z0-9_.-]/g, "");
+      return declarations ? [`[data-cms-key="${safeKey}"]{${declarations}}`] : [];
+    } catch {
+      return [];
+    }
+  }).join("");
   return (
     <div className={`inner-site ${pageClass}`}>
+      {cssRules ? <style dangerouslySetInnerHTML={{ __html: cssRules }} /> : null}
       <InnerHeader
         active={active}
         language={language}

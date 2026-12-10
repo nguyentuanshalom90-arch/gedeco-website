@@ -26,6 +26,18 @@
     return String(str || '').replace(/[\s\r\n\t\u00a0]+/g, '').toLowerCase();
   }
 
+  function canonicalFontFamily(value) {
+    var fonts = ['Arial', 'Times New Roman', 'Roboto', 'Helvetica', 'Montserrat', 'Open Sans', 'Noto Sans', 'Be Vietnam Pro', 'Tahoma', 'Verdana'];
+    var lower = String(value || '').toLowerCase();
+    return fonts.find(function (font) { return lower.includes(font.toLowerCase()); }) || 'Arial';
+  }
+
+  function toHexColor(value) {
+    var match = String(value || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (!match) return /^#[0-9a-f]{6}$/i.test(value) ? value : '#243f55';
+    return '#' + [match[1], match[2], match[3]].map(function (part) { return Number(part).toString(16).padStart(2, '0'); }).join('');
+  }
+
   function autoHash(value) {
     var hash = 2166136261;
     for (var i = 0; i < value.length; i += 1) {
@@ -222,7 +234,456 @@
   var pendingChanges = {}; // id -> { id, value?, imageUrl?, altText?, imageCaption? }
   var styleEl = null;
   var toolbarEl = null;
+  var textStylePanelEl = null;
+  var savedTextSelection = null;
+  var activeTextItem = null;
+  var toolbarInteraction = false;
   var heroBannerBar = null;
+  var TEXT_STYLE_DEFAULTS = { fontFamily: 'Arial', fontSize: '16px', color: '#243f55', fontWeight: '400', fontStyle: 'normal', textDecoration: 'none', textAlign: 'left', lineHeight: 'normal' };
+  var TEXT_STYLE_FONTS = ['Arial', 'Times New Roman', 'Roboto', 'Helvetica', 'Montserrat', 'Open Sans', 'Noto Sans', 'Be Vietnam Pro', 'Tahoma', 'Verdana'];
+  var TEXT_STYLE_SIZES = ['12px', '14px', '15px', '16px', '18px', '20px', '24px', '28px', '32px', '36px', '40px', '42px', '48px', '56px', '64px'];
+  var TEXT_STYLE_LINES = ['normal', '0.8', '0.9', '1', '1.1', '1.15', '1.2', '1.25', '1.3', '1.4', '1.5', '1.6', '1.75', '2', '2.25', '2.5', '3'];
+
+  function readTextStyle(item) {
+    var result = Object.assign({}, TEXT_STYLE_DEFAULTS);
+    try {
+      var parsed = item && item.row && item.row.textStyle ? JSON.parse(item.row.textStyle) : {};
+      Object.keys(TEXT_STYLE_DEFAULTS).forEach(function (key) {
+        if (typeof parsed[key] === 'string') result[key] = parsed[key];
+      });
+    } catch (_) {}
+    if (item && item.el) {
+      var computed = window.getComputedStyle(item.el);
+      if (!item.row.textStyle) {
+        result.fontFamily = canonicalFontFamily(computed.fontFamily) || result.fontFamily;
+        result.fontSize = TEXT_STYLE_SIZES.includes(computed.fontSize) ? computed.fontSize : result.fontSize;
+        result.color = toHexColor(computed.color) || result.color;
+        result.fontWeight = computed.fontWeight === '700' || computed.fontWeight === 'bold' ? '700' : '400';
+        result.fontStyle = computed.fontStyle === 'italic' ? 'italic' : 'normal';
+        result.textDecoration = computed.textDecorationLine.includes('underline') ? 'underline' : 'none';
+        result.textAlign = ['left', 'center', 'right'].includes(computed.textAlign) ? computed.textAlign : 'left';
+        result.lineHeight = TEXT_STYLE_LINES.includes(computed.lineHeight) ? computed.lineHeight : 'normal';
+      }
+    }
+    return result;
+  }
+
+  function applyTextStyle(item, style) {
+    if (!item || !item.el || item.isImg || isLocked(item.row)) return;
+    item.el.style.setProperty('font-family', style.fontFamily, 'important');
+    item.el.style.setProperty('font-size', style.fontSize, 'important');
+    item.el.style.setProperty('color', style.color, 'important');
+    item.el.style.setProperty('font-weight', style.fontWeight, 'important');
+    item.el.style.setProperty('font-style', style.fontStyle, 'important');
+    item.el.style.setProperty('text-decoration', style.textDecoration, 'important');
+    item.el.style.setProperty('text-decoration-color', style.textDecoration === 'underline' ? style.color : 'currentColor', 'important');
+    item.el.style.setProperty('text-align', style.textAlign, 'important');
+    item.el.style.setProperty('line-height', style.lineHeight, 'important');
+  }
+
+  function getEditableValue(el) {
+    if (!el) return '';
+    var clone = el.cloneNode(true);
+    clone.querySelectorAll('.required-mark,[aria-hidden="true"]').forEach(function (node) { node.remove(); });
+    var raw = decodeMarkup((clone.innerHTML || '').trim());
+    if (!/<(?:span|strong|em|u|br)\b/i.test(raw)) return (clone.innerText || clone.textContent || '').trim();
+    var template = document.createElement('template');
+    template.innerHTML = raw;
+    var allowedTags = ['SPAN', 'STRONG', 'EM', 'U'];
+    var allowedStyles = ['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-color', 'text-align', 'line-height'];
+    template.content.querySelectorAll('*').forEach(function (node) {
+      if (!(node instanceof HTMLElement)) return;
+      if (allowedTags.indexOf(node.tagName) === -1) {
+        node.replaceWith(document.createTextNode(node.textContent || ''));
+        return;
+      }
+      Array.from(node.attributes).forEach(function (attribute) { if (attribute.name !== 'style') node.removeAttribute(attribute.name); });
+      Array.from(node.style).forEach(function (property) { if (allowedStyles.indexOf(property) === -1) node.style.removeProperty(property); });
+    });
+    Array.from(template.content.querySelectorAll('span,strong,em,u')).reverse().forEach(function (node) {
+      if (!node.textContent && !node.querySelector('br')) { node.remove(); return; }
+      if (node.tagName === 'SPAN' && !node.getAttribute('style')) node.replaceWith.apply(node, Array.from(node.childNodes));
+    });
+    return (template.innerHTML || '').trim() || (clone.innerText || clone.textContent || '').trim();
+  }
+
+  function decodeMarkup(value) {
+    var decoded = value;
+    for (var attempt = 0; attempt < 3 && /&lt;\/?(?:span|strong|em|u|br)\b/i.test(decoded); attempt++) {
+      var holder = document.createElement('textarea');
+      holder.innerHTML = decoded;
+      decoded = holder.value;
+    }
+    return decoded;
+  }
+
+  function setEditableValue(el, value) {
+    if (!el) return;
+    value = decodeMarkup(value);
+    if (!/<(?:span|strong|em|u|br)\b/i.test(value)) {
+      el.textContent = value;
+      return;
+    }
+    var template = document.createElement('template');
+    template.innerHTML = value;
+    template.content.querySelectorAll('*').forEach(function (node) {
+      if (!(node instanceof HTMLElement)) return;
+      if (['SPAN', 'STRONG', 'EM', 'U'].indexOf(node.tagName) === -1) {
+        node.replaceWith(document.createTextNode(node.textContent || ''));
+        return;
+      }
+      Array.from(node.attributes).forEach(function (attribute) {
+        if (attribute.name !== 'style') node.removeAttribute(attribute.name);
+      });
+    });
+    Array.from(template.content.querySelectorAll('span,strong,em,u')).reverse().forEach(function (node) {
+      if (!node.textContent && !node.querySelector('br')) { node.remove(); return; }
+      if (node.tagName === 'SPAN' && !node.getAttribute('style')) node.replaceWith.apply(node, Array.from(node.childNodes));
+    });
+    el.replaceChildren(template.content.cloneNode(true));
+  }
+
+  function rememberTextSelection(item) {
+    var selection = window.getSelection();
+    if (!item || !selection || !selection.rangeCount) return;
+    if (selection.isCollapsed) {
+      // A caret placed inside the editor is an explicit human move and must
+      // release the previous formatting selection. A collapsed selection in
+      // the sticky toolbar is only a side effect of clicking a control, so
+      // keep the saved range for the next formatting action.
+      if (toolbarInteraction || (textStylePanelEl && textStylePanelEl.contains(document.activeElement))) return;
+      if (selection.anchorNode && item.el.contains(selection.anchorNode)) savedTextSelection = null;
+      return;
+    }
+    var range = selection.getRangeAt(0);
+    if (item.el.contains(range.commonAncestorContainer)) saveTextSelectionRange(item, range);
+  }
+
+  function boundaryOffset(root, container, offset) {
+    var probe = document.createRange();
+    probe.selectNodeContents(root);
+    try { probe.setEnd(container, offset); } catch (_) { return 0; }
+    return probe.toString().length;
+  }
+
+  function saveTextSelectionRange(item, range) {
+    if (!item || !item.el || !range || range.collapsed || !item.el.contains(range.commonAncestorContainer)) return;
+    savedTextSelection = {
+      item: item,
+      start: boundaryOffset(item.el, range.startContainer, range.startOffset),
+      end: boundaryOffset(item.el, range.endContainer, range.endOffset),
+    };
+  }
+
+  function rangeFromTextOffsets(root, start, end) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    var current;
+    while ((current = walker.nextNode())) nodes.push(current);
+    if (!nodes.length) return null;
+    var total = 0;
+    var startNode = nodes[nodes.length - 1], endNode = nodes[nodes.length - 1];
+    var startOffset = startNode.textContent.length, endOffset = endNode.textContent.length;
+    for (var index = 0; index < nodes.length; index += 1) {
+      var node = nodes[index];
+      var length = node.textContent.length;
+      if (start >= total && start <= total + length) { startNode = node; startOffset = Math.max(0, Math.min(length, start - total)); }
+      if (end >= total && end <= total + length) { endNode = node; endOffset = Math.max(0, Math.min(length, end - total)); break; }
+      total += length;
+    }
+    var range = document.createRange();
+    range.setStart(startNode, startOffset);
+    range.setEnd(endNode, endOffset);
+    return range;
+  }
+
+  function getTextSelectionRange(item) {
+    if (!item || !item.el) return null;
+    var selection = window.getSelection();
+    var range = savedTextSelection && savedTextSelection.item === item && typeof savedTextSelection.start === 'number'
+      ? rangeFromTextOffsets(item.el, savedTextSelection.start, savedTextSelection.end)
+      : null;
+    if (!range && selection && selection.rangeCount && item.el.contains(selection.getRangeAt(0).commonAncestorContainer)) range = selection.getRangeAt(0).cloneRange();
+    if (!range || range.collapsed || !item.el.contains(range.commonAncestorContainer)) return null;
+    return range;
+  }
+
+  function restoreTextSelection(item) {
+    var range = getTextSelectionRange(item);
+    if (!range) return false;
+    var selection = window.getSelection();
+    if (!selection) return false;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return true;
+  }
+
+  function getSelectedStyleValue(item, key, range) {
+    if (!item || !range) return '';
+    var propertyMap = { fontFamily: 'fontFamily', fontSize: 'fontSize', color: 'color', fontWeight: 'fontWeight', fontStyle: 'fontStyle', textDecoration: 'textDecorationLine', textAlign: 'textAlign', lineHeight: 'lineHeight' };
+    var property = propertyMap[key];
+    if (!property) return '';
+    var node = range.startContainer;
+    var element = node.nodeType === Node.ELEMENT_NODE ? (node.childNodes[range.startOffset] || node) : node.parentElement;
+    if (element && element.nodeType !== Node.ELEMENT_NODE) element = element.parentElement;
+    if (!element || !item.el.contains(element)) element = item.el;
+    var values = [];
+    var walker = document.createTreeWalker(item.el, NodeFilter.SHOW_TEXT);
+    var current;
+    while ((current = walker.nextNode())) {
+      if (!current.textContent || !range.intersectsNode(current)) continue;
+      var parent = current.parentElement || item.el;
+      var computed = window.getComputedStyle(parent);
+      if (key === 'fontFamily') values.push(canonicalFontFamily(computed.fontFamily));
+      else if (key === 'fontSize') values.push(computed.fontSize);
+      else if (key === 'color') values.push(toHexColor(computed.color));
+      else if (key === 'fontWeight') values.push(computed.fontWeight === '700' || computed.fontWeight === 'bold' ? '700' : '400');
+      else if (key === 'fontStyle') values.push(computed.fontStyle === 'italic' ? 'italic' : 'normal');
+      else if (key === 'textAlign') values.push(['left', 'center', 'right'].includes(computed.textAlign) ? computed.textAlign : 'left');
+      else if (key === 'lineHeight') values.push(TEXT_STYLE_LINES.includes(computed.lineHeight) ? computed.lineHeight : 'normal');
+      else values.push((computed[property] || '').indexOf('underline') !== -1 ? 'underline' : 'none');
+    }
+    if (!values.length) {
+      var computed = window.getComputedStyle(element);
+      if (key === 'fontFamily') return canonicalFontFamily(computed.fontFamily);
+      if (key === 'fontSize') return computed.fontSize;
+      if (key === 'color') return toHexColor(computed.color);
+      if (key === 'fontWeight') return computed.fontWeight === '700' || computed.fontWeight === 'bold' ? '700' : '400';
+      if (key === 'fontStyle') return computed.fontStyle === 'italic' ? 'italic' : 'normal';
+      if (key === 'textAlign') return ['left', 'center', 'right'].includes(computed.textAlign) ? computed.textAlign : 'left';
+      if (key === 'lineHeight') return TEXT_STYLE_LINES.includes(computed.lineHeight) ? computed.lineHeight : 'normal';
+      return (computed[property] || '').indexOf('underline') !== -1 ? 'underline' : 'none';
+    }
+    return values.every(function (value) { return value === values[0]; }) ? values[0] : '';
+  }
+
+  function applySelectionStyle(item, key, value) {
+    if (!item) return false;
+    var selection = window.getSelection();
+    var range = getTextSelectionRange(item);
+    if (!range) return false;
+    item.el.focus();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    var propertyMap = { fontFamily: 'font-family', fontSize: 'font-size', color: 'color', fontWeight: 'font-weight', fontStyle: 'font-style', textDecoration: 'text-decoration', textAlign: 'text-align', lineHeight: 'line-height' };
+    var property = propertyMap[key];
+    if (!property) return false;
+    var wrapper = document.createElement('span');
+    wrapper.style.setProperty(property, value, 'important');
+    var selectionHasUnderline = key === 'color' && getSelectedStyleValue(item, 'textDecoration', range) === 'underline';
+    if (selectionHasUnderline) {
+      // Keep the underline visually attached to the selected text color. The
+      // explicit underline on the new wrapper also prevents a parent <u> from
+      // leaving the old decoration color visible after a partial recolor.
+      wrapper.style.setProperty('text-decoration', 'underline', 'important');
+      wrapper.style.setProperty('text-decoration-color', value, 'important');
+    }
+    try {
+      var fragment = range.extractContents();
+      fragment.querySelectorAll && fragment.querySelectorAll('span').forEach(function (span) {
+        span.style.removeProperty(property);
+        if (key === 'textDecoration') span.style.removeProperty('text-decoration-color');
+      });
+      if (key === 'textDecoration' && value === 'none') {
+        fragment.querySelectorAll && fragment.querySelectorAll('u').forEach(function (underline) {
+          underline.replaceWith.apply(underline, Array.from(underline.childNodes));
+        });
+      }
+      wrapper.appendChild(fragment);
+      range.insertNode(wrapper);
+      if (selectionHasUnderline) {
+        var decorationAncestor = wrapper.parentElement;
+        while (decorationAncestor && decorationAncestor !== item.el) {
+          var decorationStyle = window.getComputedStyle(decorationAncestor);
+          if (decorationAncestor.tagName === 'U' || (decorationStyle.textDecorationLine || '').indexOf('underline') !== -1) {
+            if (decorationAncestor.textContent === wrapper.textContent) decorationAncestor.style.setProperty('text-decoration-color', value, 'important');
+            break;
+          }
+          decorationAncestor = decorationAncestor.parentElement;
+        }
+      }
+      // Prevent repeated toggles from leaving an older ancestor span with the
+      // same property active over the newly formatted selection. This is the
+      // equivalent of the article/product editor's normalization step.
+      var ancestor = wrapper.parentElement;
+      while (ancestor && ancestor !== item.el) {
+        if (ancestor.tagName === 'SPAN' && ancestor.style && ancestor.style.getPropertyValue(property) && ancestor.textContent === wrapper.textContent) {
+          ancestor.style.removeProperty(property);
+        }
+        ancestor = ancestor.parentElement;
+      }
+      var nextRange = document.createRange();
+      nextRange.selectNodeContents(wrapper);
+      selection.removeAllRanges();
+      selection.addRange(nextRange);
+      saveTextSelectionRange(item, nextRange);
+    } catch (_) {
+      var commandMap = { fontFamily: 'fontName', fontWeight: 'bold', fontStyle: 'italic', textDecoration: 'underline', color: 'foreColor' };
+      if (commandMap[key]) {
+        var offCommandMap = { fontWeight: 'bold', fontStyle: 'italic', textDecoration: 'underline' };
+        if ((value === '400' || value === 'normal' || value === 'none') && offCommandMap[key]) document.execCommand(offCommandMap[key], false, false);
+        else document.execCommand(commandMap[key], false, value);
+      }
+      else return false;
+    }
+    var currentVal = getEditableValue(item.el);
+    item.el.classList.add('cms-dirty');
+    pendingChanges[item.row.id] = Object.assign(pendingChanges[item.row.id] || { id: item.row.id }, { value: currentVal });
+    updateToolbar();
+    updateTextStylePanel(readTextStyle(item));
+    window.parent.postMessage({ type: 'gedeco-cms-dirty', count: Object.keys(pendingChanges).length }, '*');
+    return true;
+  }
+
+  function toggleSelectionFormat(item, key) {
+    if (!item) return false;
+    rememberTextSelection(item);
+    var range = getTextSelectionRange(item);
+    if (!range) return false;
+    var onValue = key === 'fontWeight' ? '700' : key === 'fontStyle' ? 'italic' : 'underline';
+    var offValue = key === 'fontWeight' ? '400' : key === 'fontStyle' ? 'normal' : 'none';
+    var selectedValue = getSelectedStyleValue(item, key, range);
+    var nextValue = selectedValue === onValue ? offValue : onValue;
+    var applied = applySelectionStyle(item, key, nextValue);
+    if (applied) updateTextStylePanel(Object.assign(readTextStyle(item), { [key]: nextValue }), true);
+    return applied;
+  }
+
+  function markTextStyleDirty(item, style) {
+    item.row.textStyle = JSON.stringify(style);
+    item.el.classList.add('cms-dirty');
+    pendingChanges[item.row.id] = Object.assign(pendingChanges[item.row.id] || { id: item.row.id }, { textStyle: item.row.textStyle });
+    updateToolbar();
+    window.parent.postMessage({ type: 'gedeco-cms-dirty', count: Object.keys(pendingChanges).length }, '*');
+  }
+
+  function selectTextItem(item) {
+    if (!item || item.isImg || isLocked(item.row)) return;
+    activeTextItem = item;
+    savedTextSelection = null;
+    var style = readTextStyle(item);
+    createTextStylePanel();
+    updateTextStylePanel(style);
+  }
+
+  function updateTextStylePanel(style, useProvidedSelectionState) {
+    if (!textStylePanelEl) return;
+    var panelStyle = Object.assign({}, style);
+    var selectedRange = activeTextItem ? getTextSelectionRange(activeTextItem) : null;
+    if (selectedRange && !useProvidedSelectionState) {
+      ['fontFamily', 'fontSize', 'color', 'fontWeight', 'fontStyle', 'textDecoration', 'textAlign', 'lineHeight'].forEach(function (key) {
+        var selectedValue = getSelectedStyleValue(activeTextItem, key, selectedRange);
+        if (selectedValue) panelStyle[key] = selectedValue;
+      });
+    }
+    var family = textStylePanelEl.querySelector('[data-style="fontFamily"]');
+    var size = textStylePanelEl.querySelector('[data-style="fontSize"]');
+    var color = textStylePanelEl.querySelector('[data-style="color"]');
+    var line = textStylePanelEl.querySelector('[data-style="lineHeight"]');
+    if (family) family.value = panelStyle.fontFamily;
+    if (size) size.value = String(panelStyle.fontSize || '').replace(/px$/, '');
+    if (color) color.value = /^#[0-9a-f]{6}$/i.test(panelStyle.color) ? panelStyle.color : TEXT_STYLE_DEFAULTS.color;
+    if (line) line.value = panelStyle.lineHeight === 'normal' ? 'Mặc định' : panelStyle.lineHeight;
+    textStylePanelEl.querySelectorAll('[data-property]').forEach(function (button) {
+      button.classList.toggle('is-active', panelStyle[button.getAttribute('data-property')] === button.getAttribute('data-value'));
+    });
+    textStylePanelEl.querySelectorAll('[data-align]').forEach(function (button) { button.classList.toggle('is-active', panelStyle.textAlign === button.getAttribute('data-align')); });
+  }
+
+  function createTextStylePanel() {
+    if (textStylePanelEl) return;
+    textStylePanelEl = document.createElement('aside');
+    textStylePanelEl.className = 'cms-text-style-panel';
+    textStylePanelEl.setAttribute('aria-label', 'Thuộc tính văn bản');
+    textStylePanelEl.innerHTML = '<div class="cms-text-style-title" title="Thuộc tính text">Aa</div>' +
+      '<label title="Phông chữ"><span aria-hidden="true">Aa</span><select aria-label="Phông chữ" data-style="fontFamily">' + TEXT_STYLE_FONTS.map(function (font) { return '<option value="' + font + '">' + font + '</option>'; }).join('') + '</select></label>' +
+      '<label title="Cỡ chữ"><span aria-hidden="true">A↕</span><input aria-label="Cỡ chữ" data-style="fontSize" type="number" min="8" max="120" step="1" value="16" /></label>' +
+      '<label class="cms-text-color" title="Màu chữ"><span aria-hidden="true">●</span><input aria-label="Màu chữ" data-style="color" type="color" value="#243f55" /></label>' +
+      '<div class="cms-text-style-buttons" aria-label="Kiểu chữ"><button type="button" data-property="fontWeight" data-value="700" aria-label="In đậm"><strong>B</strong></button><button type="button" data-property="fontStyle" data-value="italic" aria-label="In nghiêng"><em>I</em></button><button type="button" data-property="textDecoration" data-value="underline" aria-label="Gạch chân"><u>U</u></button></div>' +
+      '<div class="cms-text-align-buttons" aria-label="Căn chỉnh"><button type="button" data-align="left" aria-label="Căn trái"><span class="cms-align-icon cms-align-icon-left"><i></i><i></i><i></i></span></button><button type="button" data-align="center" aria-label="Căn giữa"><span class="cms-align-icon cms-align-icon-center"><i></i><i></i><i></i></span></button><button type="button" data-align="right" aria-label="Căn phải"><span class="cms-align-icon cms-align-icon-right"><i></i><i></i><i></i></span></button></div>' +
+      '<label title="Khoảng cách dòng"><span aria-hidden="true">↕</span><input aria-label="Khoảng cách dòng" data-style="lineHeight" type="text" inputmode="decimal" value="Mặc định" /></label>' +
+      '<div class="cms-text-style-hint">Chọn text</div>';
+    document.body.appendChild(textStylePanelEl);
+    ['pointerdown', 'mousedown', 'focus'].forEach(function (eventName) {
+      textStylePanelEl.addEventListener(eventName, function () {
+        if (!activeTextItem) return;
+        rememberTextSelection(activeTextItem);
+        toolbarInteraction = true;
+        window.setTimeout(function () { toolbarInteraction = false; }, 500);
+      });
+    });
+    function applyStyleControl(target) {
+      if (!activeTextItem) return;
+      var key = target && target.getAttribute ? target.getAttribute('data-style') : '';
+      if (!key) return;
+      var value = target.value;
+      if (key === 'fontSize' && value && /^\d+$/.test(value)) value += 'px';
+      if (key === 'lineHeight' && value === 'Mặc định') value = 'normal';
+      if (applySelectionStyle(activeTextItem, key, value)) return;
+    }
+    textStylePanelEl.addEventListener('change', function (event) {
+      if (!event.target || event.target.getAttribute('data-style') !== 'color') applyStyleControl(event.target);
+    });
+    textStylePanelEl.addEventListener('input', function (event) {
+      if (event.target && event.target.getAttribute('data-style') === 'color') {
+        applyStyleControl(event.target);
+        restoreTextSelection(activeTextItem);
+        window.setTimeout(function () { restoreTextSelection(activeTextItem); }, 0);
+      }
+    });
+    textStylePanelEl.addEventListener('change', function (event) {
+      if (event.target && event.target.getAttribute('data-style') === 'color') {
+        restoreTextSelection(activeTextItem);
+        window.setTimeout(function () { restoreTextSelection(activeTextItem); }, 0);
+      }
+    });
+    var colorControl = textStylePanelEl.querySelector('[data-style="color"]');
+    if (colorControl) {
+      ['pointerdown', 'mousedown', 'focus'].forEach(function (eventName) {
+        colorControl.addEventListener(eventName, function () {
+          if (activeTextItem) rememberTextSelection(activeTextItem);
+        });
+      });
+      colorControl.addEventListener('blur', function () {
+        if (activeTextItem) window.setTimeout(function () { restoreTextSelection(activeTextItem); }, 0);
+      });
+    }
+    window.addEventListener('focus', function () {
+      if (activeTextItem) window.setTimeout(function () { restoreTextSelection(activeTextItem); }, 0);
+    });
+    textStylePanelEl.querySelectorAll('[data-property],[data-align]').forEach(function (button) {
+      button.addEventListener('mousedown', function (event) {
+        if (activeTextItem) rememberTextSelection(activeTextItem);
+        event.preventDefault();
+      });
+      button.addEventListener('click', function (event) {
+        if (!activeTextItem) return;
+        event.preventDefault();
+        rememberTextSelection(activeTextItem);
+        var currentButton = event.currentTarget;
+        var key = currentButton.hasAttribute('data-align') ? 'textAlign' : currentButton.getAttribute('data-property');
+        var value;
+        if (key === 'textAlign') value = currentButton.getAttribute('data-align');
+        if (key !== 'textAlign' && !toggleSelectionFormat(activeTextItem, key)) return;
+        if (key === 'textAlign' && !applySelectionStyle(activeTextItem, key, value)) return;
+        if (key === 'textAlign') updateTextStylePanel(readTextStyle(activeTextItem));
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (!activeTextItem || !activeTextItem.el) return;
+      if (textStylePanelEl && textStylePanelEl.contains(event.target)) return;
+      var hasSelection = !!getTextSelectionRange(activeTextItem);
+      var editorHasFocus = activeTextItem.el.contains(document.activeElement);
+      if (!hasSelection && !editorHasFocus) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      var key = event.key.toLowerCase();
+      var property = key === 'b' ? 'fontWeight' : key === 'i' ? 'fontStyle' : key === 'u' ? 'textDecoration' : null;
+      if (!property) return;
+      event.preventDefault();
+      toggleSelectionFormat(activeTextItem, property);
+    });
+  }
 
   /* ── Inject Styles (No labels/badges, clean frames only) ────── */
   function injectStyles() {
@@ -327,6 +788,47 @@
       '  background: #2563eb !important;',
       '  color: #fff !important;',
       '}',
+      '.cms-text-style-panel{',
+      '  position: fixed !important;',
+      '  left: 0 !important;',
+      '  top: 88px !important;',
+      '  z-index: 1000000 !important;',
+      '  box-sizing: border-box !important;',
+      '  width: 54px !important;',
+      '  display: grid !important;',
+      '  gap: 5px !important;',
+      '  padding: 4px !important;',
+      '  border: 1px solid #c7dce8 !important;',
+      '  border-radius: 12px !important;',
+      '  background: rgba(255,255,255,.98) !important;',
+      '  box-shadow: 0 10px 28px rgba(15,23,42,.24) !important;',
+      '  color: #23415d !important;',
+      '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;',
+      '  font-size: 12px !important;',
+      '}',
+      '.cms-edit-active{overflow-x:hidden !important;}',
+      '.cms-edit-active > header.site-header,.cms-edit-active > main#main-content,.cms-edit-active > footer.footer{margin-left:64px !important;width:calc(100% - 64px) !important;}',
+      '.cms-text-style-panel label{display:grid !important;grid-template-columns:1fr !important;justify-items:stretch !important;align-items:center !important;gap:2px !important;font-weight:700 !important;}',
+      '.cms-text-style-panel label > span{display:block !important;text-align:center !important;color:#23415d !important;font-size:11px !important;line-height:1 !important;height:12px !important;}',
+      '.cms-text-style-panel select{width:100% !important;height:27px !important;padding:0 2px !important;border:1px solid #9dbfe9 !important;border-radius:5px !important;background:#fff !important;color:#23415d !important;font:9px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;min-width:0 !important;}',
+      '.cms-text-style-panel input[type="number"],.cms-text-style-panel input[data-style="lineHeight"]{width:100% !important;height:27px !important;box-sizing:border-box !important;padding:0 2px !important;border:1px solid #9dbfe9 !important;border-radius:5px !important;background:#fff !important;color:#23415d !important;font:10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;text-align:center !important;}',
+      '.cms-text-style-panel select option{color:#23415d !important;font-size:11px !important;}',
+      '.cms-text-style-panel input[type="color"]{width:100% !important;height:27px !important;padding:2px !important;border:1px solid #9dbfe9 !important;border-radius:5px !important;background:#fff !important;cursor:pointer !important;}',
+      '.cms-text-style-panel label > span{text-align:center !important;}',
+      '.cms-text-style-title{padding-bottom:3px !important;border-bottom:1px solid #e2e8f0 !important;color:#0f7040 !important;font-size:12px !important;font-weight:800 !important;text-align:center !important;}',
+      '.cms-text-style-buttons,.cms-text-align-buttons{display:grid !important;grid-template-columns:1fr !important;gap:4px !important;}',
+      '.cms-text-style-panel button{height:28px !important;width:100% !important;border:1px solid #c7dce8 !important;border-radius:5px !important;background:#fff !important;color:#496577 !important;font-size:16px !important;line-height:1 !important;cursor:pointer !important;}',
+      '.cms-text-style-panel button.is-active{border-color:#0f7040 !important;background:#0f7040 !important;color:#fff !important;}',
+      '.cms-align-icon{display:flex !important;flex-direction:column !important;gap:3px !important;width:18px !important;height:14px !important;margin:0 auto !important;}',
+      '.cms-align-icon i{display:block !important;height:2px !important;border-radius:2px !important;background:currentColor !important;}',
+      '.cms-align-icon-left{align-items:flex-start !important;}',
+      '.cms-align-icon-left i:nth-child(1){width:18px !important;}.cms-align-icon-left i:nth-child(2){width:12px !important;}.cms-align-icon-left i:nth-child(3){width:15px !important;}',
+      '.cms-align-icon-center{align-items:center !important;}',
+      '.cms-align-icon-center i:nth-child(1){width:14px !important;}.cms-align-icon-center i:nth-child(2){width:18px !important;}.cms-align-icon-center i:nth-child(3){width:14px !important;}',
+      '.cms-align-icon-right{align-items:flex-end !important;}',
+      '.cms-align-icon-right i:nth-child(1){width:15px !important;}.cms-align-icon-right i:nth-child(2){width:12px !important;}.cms-align-icon-right i:nth-child(3){width:18px !important;}',
+      '.cms-text-style-hint{display:none !important;}',
+      '@media(max-width:700px){.cms-text-style-panel{left:0 !important;top:64px !important;width:54px !important;padding:4px !important;}}',
       /* Floating Toolbar */
       '.cms-float-bar{',
       '  position: fixed !important;',
@@ -396,6 +898,9 @@
     });
     annotated = [];
     byId = {};
+    activeTextItem = null;
+    if (textStylePanelEl && textStylePanelEl.parentNode) textStylePanelEl.parentNode.removeChild(textStylePanelEl);
+    textStylePanelEl = null;
     if (heroBannerBar && heroBannerBar.parentNode) {
       heroBannerBar.parentNode.removeChild(heroBannerBar);
       heroBannerBar = null;
@@ -413,7 +918,7 @@
   }
 
   function markTextEl(el, row) {
-    if (!el || el.getAttribute('data-cms-id')) return;
+    if (!el || el.getAttribute('data-cms-id') || el.closest('.cms-text-style-panel')) return;
     // An explicit frontend binding always owns its element, regardless of
     // the order in which legacy rows arrive from the database.
     var explicitKey = el.getAttribute('data-cms-key');
@@ -429,20 +934,30 @@
     }
     byId[row.id] = row;
     var events = new AbortController();
-    var item = { el: el, row: row, origValue: getEditableText(el), isImg: false, events: events };
+    var item = { el: el, row: row, origValue: getEditableValue(el), isImg: false, events: events };
     annotated.push(item);
+    if (!locked && row.textStyle) {
+      applyTextStyle(item, readTextStyle(item));
+    }
+    if (!locked) {
+      el.addEventListener('focus', function () { selectTextItem(item); }, { signal: events.signal });
+      el.addEventListener('mousedown', function () { selectTextItem(item); }, { signal: events.signal });
+    }
 
     // On input: capture value in DB format
     el.addEventListener('input', function () {
-      var currentVal = getEditableText(el);
+      var currentVal = getEditableValue(el);
       el.classList.add('cms-dirty');
-      pendingChanges[row.id] = { id: row.id, value: currentVal };
+      pendingChanges[row.id] = Object.assign(pendingChanges[row.id] || { id: row.id }, { value: currentVal });
       updateToolbar();
       window.parent.postMessage({
         type: 'gedeco-cms-dirty',
         count: Object.keys(pendingChanges).length,
       }, '*');
     }, { signal: events.signal });
+    el.addEventListener('mouseup', function () { rememberTextSelection(item); }, { signal: events.signal });
+    el.addEventListener('keyup', function () { rememberTextSelection(item); }, { signal: events.signal });
+    document.addEventListener('selectionchange', function () { if (activeTextItem === item) rememberTextSelection(item); }, { signal: events.signal });
 
     // Prevent navigation if element is inside an <a>
     el.addEventListener('click', function (e) {
@@ -661,11 +1176,11 @@
             applyImageUrl(exact, row.imageUrl, row.altText || '');
           } else if (row.contentType === 'IMAGE' && row.imageUrl) {
             exact.style.backgroundImage = 'url(' + JSON.stringify(row.imageUrl) + ')';
-          } else if (row.contentType !== 'IMAGE' && exact.textContent !== row.value) {
+          } else if (row.contentType !== 'IMAGE') {
             var originalText = exact.textContent || '';
-            exact.textContent = exact.hasAttribute('data-cms-auto-text')
+            setEditableValue(exact, exact.hasAttribute('data-cms-auto-text')
               ? (originalText.match(/^\s*/)[0] || '') + row.value + (originalText.match(/\s*$/)[0] || '')
-              : row.value;
+              : row.value);
           }
         }
         if (row.contentType === 'IMAGE' || exact.tagName === 'IMG') {
@@ -828,6 +1343,20 @@
     });
 
     setEditMode(isEditMode);
+  }
+
+  function reapplyRichValues(rows) {
+    (rows || []).forEach(function (row) {
+      if (row.contentType === 'IMAGE' || pendingChanges[row.id] || !row.value) return;
+      var target = row.autoSelector ? resolveAutoTarget(row.autoSelector) : null;
+      if (!target && !row.autoSelector) {
+        var key = row.sectionKey + '.' + row.fieldKey;
+        target = Array.from(document.querySelectorAll('[data-cms-key]')).find(function (el) {
+          return el.getAttribute('data-cms-key') === key;
+        }) || null;
+      }
+      if (target && !isDynamicRegion(target)) setEditableValue(target, row.value);
+    });
   }
 
   /* ── Edit Mode Toggle ──────────────────────────────────────── */
@@ -1024,8 +1553,20 @@
         return discoverAutoText(rows).then(function (freshRows) {
           discoveryRows = freshRows;
           annotate(freshRows);
+          reapplyRichValues(freshRows);
           createToolbar();
           observeDiscovery();
+          // React can finish hydrating/re-rendering the preview after the
+          // overlay's first pass. That render uses the plain SSR fallback and
+          // can overwrite inline spans from row.value. Re-apply once after
+          // hydration, but never interrupt an active human edit.
+          window.setTimeout(function () {
+            var focusedEditor = document.querySelector('[contenteditable]:focus');
+            if (!Object.keys(pendingChanges).length && !focusedEditor) {
+              annotate(discoveryRows, false);
+              reapplyRichValues(discoveryRows);
+            }
+          }, 900);
           window.parent.postMessage({ type: 'gedeco-cms-ready', pageKey: pk, count: freshRows.length }, '*');
         });
       })

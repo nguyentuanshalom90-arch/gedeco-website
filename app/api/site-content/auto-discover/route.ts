@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       const result = await prisma.siteDynamicContent.upsert({
         where: { kind_pageKey_sectionKey_fieldKey: { kind: "DYNAMIC", pageKey: targetPageKey, sectionKey: "__auto", fieldKey } },
         update: { autoSelector: selector, autoSourceValue: value },
-        create: { kind: "DYNAMIC", pageKey: targetPageKey, sectionKey: "__auto", fieldKey, label: `Tự nhận diện: ${value.slice(0, 80)}`, value, autoSelector: selector, autoSourceValue: value, contentType: imageUrl ? "IMAGE" : "TEXT", imageUrl: imageUrl || "", altText: item.altText || "", sortOrder: 9000 },
+        create: { kind: "DYNAMIC", pageKey: targetPageKey, sectionKey: "__auto", fieldKey, label: `Tự nhận diện: ${value.slice(0, 80)}`, value, autoSelector: selector, autoSourceValue: value, contentType: imageUrl ? "IMAGE" : "TEXT", imageUrl: imageUrl || "", altText: item.altText || "", textStyle: null, sortOrder: 9000 },
       });
       if (result.createdAt.getTime() === result.updatedAt.getTime()) created += 1;
     }

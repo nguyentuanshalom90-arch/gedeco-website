@@ -31,6 +31,7 @@ export const dynamicSeed = [
   ["home", "highlights.4", "title", "Điểm nổi bật 4 - tiêu đề", "Đồng hành bền vững", "H3", 16],
   ["home", "highlights.4", "body", "Điểm nổi bật 4 - mô tả", "Cùng phát triển lâu dài", "", 17],
   ["home", "about", "title", "Tiêu đề giới thiệu", "GEDECO.", "H2", 10],
+  ["home", "about", "eyebrow", "Chữ nhỏ phần giới thiệu", "GEDECO", "", 10.05],
   ["home", "about", "homeTitle", "Tiêu đề giới thiệu trang chủ", "GEDECO.", "H2", 10.1],
   ["home", "about", "homeCopy", "Giới thiệu trang chủ", "GEDECO hoạt động trong lĩnh vực thương mại, kết nối nguồn hàng Việt Nam chất lượng với khách hàng và thị trường trong nước, quốc tế.", "", 10.2],
   ["home", "about", "homeCopy2", "Giới thiệu trang chủ bổ sung", "Với cách làm chuyên nghiệp và định hướng phát triển bền vững, GEDECO đồng hành cùng đối tác để đưa sản phẩm Việt vươn xa.", "", 10.3],

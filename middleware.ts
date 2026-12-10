@@ -9,6 +9,7 @@ export function middleware(request: NextRequest) {
     if (value?.includes(",")) requestHeaders.set(header, value.split(",", 1)[0].trim());
   }
   requestHeaders.set("x-gedeco-language", request.nextUrl.pathname === "/en" || request.nextUrl.pathname.startsWith("/en/") ? "en" : "vi");
+  requestHeaders.set("x-gedeco-pathname", request.nextUrl.pathname);
   // Propagate CMS preview mode as a server header so layout.tsx can inject the overlay script.
   if (request.nextUrl.searchParams.get("cmsPreview") === "1") {
     requestHeaders.set("x-cms-preview", "1");

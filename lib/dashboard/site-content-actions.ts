@@ -10,7 +10,11 @@ import { validateManagedMediaUrl } from "./media-url";
 import { validateOfficialCanonical } from "./canonical-url";
 
 const dbKind = (kind: SiteContentKind) => kind === "static" ? "STATIC" as const : "DYNAMIC" as const;
-const englishRoute: Record<string, string> = { "/": "/en", "/gioi-thieu": "/en/about", "/tin-tuc": "/en/news", "/san-pham": "/en/products", "/lien-he": "/en/contact" };
+const englishRoute: Record<string, string> = {
+  "/": "/en", "/gioi-thieu": "/en/about", "/tin-tuc": "/en/news", "/san-pham": "/en/products", "/lien-he": "/en/contact",
+  "/chinh-sach-hang-chinh-hang": "/en/authentic-product-policy", "/huong-dan-mua-hang": "/en/how-to-order",
+  "/giao-hang-va-thanh-toan": "/en/shipping-and-payment", "/doi-tra-va-bao-hanh": "/en/returns-and-warranty",
+};
 const excludedSectionKeys = new Set(["news", "products"]);
 function assertContentManagerScope(pageKey: string, sectionKey?: string, fieldKey?: string) {
   const isComponentField = Boolean(sectionKey && excludedSectionKeys.has(sectionKey) && fieldKey && ["title", "heading", "eyebrow", "allLabel"].includes(fieldKey));
@@ -42,6 +46,7 @@ function toItem(row: any): SiteContentItem {
     imageUrl: row.imageUrl ?? "",
     altText: row.altText ?? "",
     imageCaption: row.imageCaption ?? "",
+    textStyle: row.textStyle ?? "",
     isVisible: row.isVisible,
     sortOrder: row.sortOrder,
     englishLabel: typeof translation.label === "string" ? translation.label : "",
@@ -117,6 +122,7 @@ export async function saveSiteContent(kind: SiteContentKind, input: SiteContentI
     imageUrl: validateManagedMediaUrl(input.imageUrl, "Ảnh nội dung"),
     altText: input.altText.trim() || null,
     imageCaption: input.imageCaption.trim() || null,
+    textStyle: input.textStyle?.trim() || null,
     isVisible: input.isVisible,
     sortOrder: Number.isFinite(input.sortOrder) ? input.sortOrder : 0,
   };

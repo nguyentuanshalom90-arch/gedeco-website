@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { InnerHero, InnerPage } from './inner-pages';
 import { getPublicSiteContent } from '@/lib/site-content-public';
 import { absoluteUrl, siteConfig } from '@/lib/site-config';
+import { sanitizeProductHtml } from '@/lib/sanitize-product-html';
 
 export type SupportPageKey = 'authentic' | 'ordering' | 'shipping' | 'returns';
 
@@ -73,6 +74,26 @@ const supportConfig: Record<SupportPageKey, { pageKey: string; vi: string; en: s
   returns: { pageKey: 'doi-tra-va-bao-hanh', vi: '/doi-tra-va-bao-hanh', en: '/en/returns-and-warranty' },
 };
 
+function cmsTextStyle(serialized: string | null | undefined): React.CSSProperties | undefined {
+  if (!serialized) return undefined;
+  try {
+    const parsed = JSON.parse(serialized) as Record<string, string>;
+    return {
+      fontFamily: parsed.fontFamily,
+      fontSize: parsed.fontSize,
+      color: parsed.color,
+      fontWeight: parsed.fontWeight,
+      fontStyle: parsed.fontStyle,
+      textDecoration: parsed.textDecoration,
+      textDecorationColor: parsed.textDecorationColor || (parsed.textDecoration?.includes('underline') ? parsed.color : undefined),
+      textAlign: parsed.textAlign as React.CSSProperties['textAlign'],
+      lineHeight: parsed.lineHeight,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getSupportMetadata(page: SupportPageKey, language: 'vi' | 'en'): Promise<Metadata> {
   const config = supportConfig[page];
   const content = await getPublicSiteContent(config.pageKey, language);
@@ -95,18 +116,21 @@ export default async function SupportPage({ page, language = 'vi' }: { page: Sup
   const english = language === 'en';
   const translated = new Set(content.translatedKeys);
   const text = (key: string, fallbackValue: string) => english ? (translated.has(key) ? content.values[key] || fallbackValue : fallbackValue) : content.values[key] || fallbackValue;
+  const richText = (key: string, fallbackValue: string) => english ? (translated.has(key) ? content.richValues[key] || fallbackValue : fallbackValue) : content.richValues[key] || fallbackValue;
+  const textStyle = (key: string) => cmsTextStyle(content.textStyles[key]);
   const heroSource = content.media['hero.image'];
   const heroLocalized = !english || translated.has('hero.image');
   const hero = { url: heroSource?.url || '/assets/banner-1.optimized.webp', alt: heroLocalized ? heroSource?.altText || fallbackData.title : fallbackData.title, caption: heroLocalized ? heroSource?.caption || '' : '' };
   const sections = fallbackData.sections.map((section, index) => {
     const key = `section.${index + 1}`;
     const fallbackLines = section.bullets || section.paragraphs || [];
-    const bodyValue = text(`${key}.body`, fallbackLines.join('\n'));
+    const bodyValue = richText(`${key}.body`, fallbackLines.join('\n'));
     const lines = bodyValue.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const editableLines = lines.map((line, lineIndex) => text(`${key}.item.${lineIndex + 1}`, line));
-    return { key, title: text(`${key}.title`, section.heading), lines: editableLines, bullets: Boolean(section.bullets) };
+    const editableLines = lines.map((line, lineIndex) => richText(`${key}.item.${lineIndex + 1}`, line));
+    return { key, title: richText(`${key}.title`, section.heading), lines: editableLines, bullets: Boolean(section.bullets) };
   });
   const canonical = absoluteUrl(english ? config.en : config.vi);
   const jsonLd = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: text('hero.title', fallbackData.title), description: text('hero.subtitle', fallbackData.subtitle), url: canonical, inLanguage: english ? 'en' : 'vi-VN', isPartOf: { '@type': 'WebSite', name: siteConfig.brand, url: siteConfig.officialUrl } }, { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: english ? 'Home' : 'Trang chủ', item: absoluteUrl(english ? '/en' : '/') }, { '@type': 'ListItem', position: 2, name: text('hero.title', fallbackData.title), item: canonical }] }];
-  return <InnerPage active="" pageClass="support-page" language={language}><InnerHero eyebrow={text('hero.eyebrow', fallbackData.eyebrow)} title={text('hero.title', fallbackData.title)} subtitle={text('hero.subtitle', fallbackData.subtitle)} image={hero.url} imageAlt={hero.alt} imageCaption={hero.caption} eyebrowCmsKey="hero.eyebrow" titleCmsKey="hero.title" subtitleCmsKey="hero.subtitle" imageCmsKey="hero.image" /><div className="support-content"><div className="container support-content-inner">{sections.map((section) => <section className="support-section" key={section.title}><h2 data-cms-key={`${section.key}.title`}>{section.title}</h2>{section.bullets ? <ul>{section.lines.map((line, lineIndex) => <li key={`${section.key}-${lineIndex}`} data-cms-key={`${section.key}.item.${lineIndex + 1}`}>{line}</li>)}</ul> : section.lines.map((line, lineIndex) => <p key={`${section.key}-${lineIndex}`} data-cms-key={`${section.key}.item.${lineIndex + 1}`}>{line}</p>)}</section>)}</div></div><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} /></InnerPage>;
+  const renderRich = (value: string) => ({ __html: sanitizeProductHtml(value) });
+  return <InnerPage active="" pageClass="support-page" language={language} textStyles={content.textStyles}><InnerHero eyebrow={richText('hero.eyebrow', fallbackData.eyebrow)} title={richText('hero.title', fallbackData.title)} subtitle={richText('hero.subtitle', fallbackData.subtitle)} image={hero.url} imageAlt={hero.alt} imageCaption={hero.caption} eyebrowCmsKey="hero.eyebrow" titleCmsKey="hero.title" subtitleCmsKey="hero.subtitle" imageCmsKey="hero.image" /><div className="support-content"><div className="container support-content-inner">{sections.map((section) => <section className="support-section" key={section.key}><h2 data-cms-key={`${section.key}.title`} style={textStyle(`${section.key}.title`)} dangerouslySetInnerHTML={renderRich(section.title)} />{section.bullets ? <ul>{section.lines.map((line, lineIndex) => <li key={`${section.key}-${lineIndex}`} data-cms-key={`${section.key}.item.${lineIndex + 1}`} style={textStyle(`${section.key}.item.${lineIndex + 1}`)} dangerouslySetInnerHTML={renderRich(line)} />)}</ul> : section.lines.map((line, lineIndex) => <p key={`${section.key}-${lineIndex}`} data-cms-key={`${section.key}.item.${lineIndex + 1}`} style={textStyle(`${section.key}.item.${lineIndex + 1}`)} dangerouslySetInnerHTML={renderRich(line)} />)}</section>)}</div></div><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} /></InnerPage>;
 }

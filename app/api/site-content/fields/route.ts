@@ -34,6 +34,7 @@ export async function GET(request: Request) {
       imageUrl: true,
       altText: true,
       imageCaption: true,
+      textStyle: true,
       autoSelector: true,
       autoSourceValue: true,
     },
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
     imageUrl: row.imageUrl ? optimizedStaticMediaUrl(row.imageUrl) : "",
     altText: row.altText ?? "",
     imageCaption: row.imageCaption ?? "",
+    textStyle: row.textStyle ?? "",
     autoSelector: row.autoSelector ?? "",
     autoSourceValue: row.autoSourceValue ?? "",
   }));

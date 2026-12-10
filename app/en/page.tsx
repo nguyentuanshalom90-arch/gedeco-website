@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import HomePage from '../components/home-page';
+import HomeLanguagePage from '../components/home-language-page';
 import { getFeaturedNews } from '@/lib/featured-news';
 import { listFeaturedProjects } from '@/lib/projects';
 import { getPublicSiteContent } from '@/lib/site-content-public';
@@ -20,11 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function EnglishHome() {
-  const [content, news, projects] = await Promise.all([
-    getPublicSiteContent('home', 'en'),
-    getFeaturedNews('en'),
-    listFeaturedProjects('en'),
+  const [viContent, viNews, viProjects, enContent, enNews, enProjects] = await Promise.all([
+    getPublicSiteContent('home', 'vi'), getFeaturedNews('vi'), listFeaturedProjects('vi'),
+    getPublicSiteContent('home', 'en'), getFeaturedNews('en'), listFeaturedProjects('en'),
   ]);
   const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: siteConfig.brand, url: absoluteUrl('/en'), inLanguage: 'en' };
-  return <><HomePage language="en" initialContent={content} initialNews={news} initialProjects={projects} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, '\\u003c') }} /></>;
+  return <><HomeLanguagePage initialLanguage="en" vietnamese={{ content: viContent, news: viNews, projects: viProjects }} english={{ content: enContent, news: enNews, projects: enProjects }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, '\\u003c') }} /></>;
 }

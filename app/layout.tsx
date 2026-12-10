@@ -28,9 +28,6 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const headersList = await headers();
   const language = headersList.get("x-gedeco-language") === "en" ? "en" : "vi";
-  // Detect CMS preview mode from the Referer or a special header set by middleware.
-  // We read x-cms-preview injected by middleware when ?cmsPreview=1 is in the URL.
-  const isCmsPreview = headersList.get("x-cms-preview") === "1";
   const organization = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -62,6 +59,9 @@ export default async function RootLayout({
   `;
   return (
     <html lang={language}>
+      {/* All public routes are server-rendered with their current CMS content.
+          Do not hide main/footer while the optional CMS runtime revalidates;
+          that hidden state caused a white flash during language navigation. */}
       <body>
         <script dangerouslySetInnerHTML={{ __html: restoreScrollBeforePaint }} />
         <LanguageAwareSkipLink />

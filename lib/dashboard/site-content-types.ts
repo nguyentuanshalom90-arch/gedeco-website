@@ -20,6 +20,7 @@ export type SiteContentItem = {
   imageUrl: string;
   altText: string;
   imageCaption: string;
+  textStyle: string;
   isVisible: boolean;
   sortOrder: number;
   englishLabel: string;
@@ -34,5 +35,5 @@ export type SiteContentItem = {
 
 export type SiteContentInput = Omit<
   SiteContentItem,
-  "id" | "pageName" | "updatedAt"
-> & { id?: string; pageName?: string };
+  "id" | "pageName" | "updatedAt" | "textStyle"
+> & { id?: string; pageName?: string; textStyle?: string };

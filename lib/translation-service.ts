@@ -223,7 +223,15 @@ async function translateHtml(html: string, config: TranslationProviderConfig) {
   const translated: string[] = [];
   for (const part of parts) {
     if (!part || /^<[^>]+>$/.test(part) || !part.trim()) translated.push(part);
-    else translated.push(await translateText(part, config));
+    else {
+      // Translation providers commonly trim input. Preserve whitespace at tag
+      // boundaries so a formatted word does not join the previous sentence
+      // (for example `accepted<span>return</span>`).
+      const leading = part.match(/^\s*/)?.[0] || '';
+      const trailing = part.match(/\s*$/)?.[0] || '';
+      const core = part.slice(leading.length, part.length - trailing.length || undefined);
+      translated.push(`${leading}${await translateText(core, config)}${trailing}`);
+    }
   }
   return sanitizeProductHtml(translated.join(""));
 }
@@ -307,7 +315,14 @@ async function saveFailure(entityType: TranslationEntityType, entityId: string, 
 async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_CHROME", source: SimpleContentSource, options?: { force?: boolean }) {
   const sourceHash = hashSource({ label: source.label, value: source.value, altText: source.altText || "", imageCaption: source.imageCaption || "", h1: source.h1 || "", metaTitle: source.metaTitle || "", metaDescription: source.metaDescription || "" });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType, entityId: source.id, locale: "en" } } });
-  if (!options?.force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
+  const currentPayload = current?.payload && typeof current.payload === "object" ? current.payload as Record<string, unknown> : {};
+  const sourceValueHasMarkup = /<(?:span|strong|em|u|br|i|b|div)\b/i.test(source.value);
+  const translatedValue = typeof currentPayload.value === "string" ? currentPayload.value : "";
+  const translationLostMarkup = sourceValueHasMarkup && translatedValue.trim().length > 0 && !/<(?:span|strong|em|u|br|i|b|div)\b/i.test(translatedValue);
+  // Older SITE_CONTENT translations were generated as plain text even when
+  // the Vietnamese source contained inline formatting. Treat those entries
+  // as stale so the HTML-preserving translator restores per-range styles.
+  if (!options?.force && current?.sourceHash === sourceHash && current.status === "TRANSLATED" && !translationLostMarkup) return current;
   try {
     const config = getProviderConfig();
     const [label, value, altText, imageCaption, h1, metaTitle, metaDescription] = await Promise.all([

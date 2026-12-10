@@ -1614,12 +1614,16 @@ html body:not(:has(.article-layout)):not(:has(.shop-detail-layout)) .shop-produc
   font-family: Arial, Helvetica, sans-serif !important;
 }
 
-/* Prevent users from seeing the old route's layout settle at the top while
-   the translated route is loading. The scroll position is restored once the
-   new layout is stable, then this veil is removed. */
-html[data-gedeco-language-transition="true"] body {
-  visibility: hidden;
-}
-html[data-gedeco-restoring-scroll="true"] body { visibility: hidden; }
+/* The language switcher keeps a visual copy above the live route until the
+   translated route is ready. Hiding body here produced a white frame when
+   Chrome removed that copy during route reconciliation. */
 .shop-product-body h3,
 .shop-detail-summary h1 { text-transform: none !important; }
+
+/* Keep the SSR fallback from flashing before CMS values and inline styles are
+   applied. Visibility preserves the page geometry, so there is no layout jump
+   and the user never sees an unformatted intermediate state. */
+body.cms-runtime-pending main#main-content,
+body.cms-runtime-pending > footer.footer {
+  visibility: hidden;
+}
