@@ -73,7 +73,7 @@ export function BimiSidebar({
         >
           <img
             className="logo-image"
-            src="/assets/vimigo-admin-logo.webp"
+            src="/assets/bimi-dashboard-logo.optimized.webp"
             alt="Vimigo.vn"
             width={616}
             height={154}

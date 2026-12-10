@@ -1,23 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect } from "react";
-
 export function CmsOverlayLoader() {
-  const searchParams = useSearchParams();
-  const isCmsPreview = searchParams.get("cmsPreview") === "1";
-
-  useEffect(() => {
-    if (!isCmsPreview) return;
-    if (typeof window === "undefined") return;
-
-    if (!document.querySelector('script[src*="cms-overlay.js"]')) {
-      const script = document.createElement("script");
-      script.src = `/cms-overlay.js?v=${Date.now()}`;
-      script.defer = true;
-      document.body.appendChild(script);
-    }
-  }, [isCmsPreview]);
-
-  return null;
+  // Keep the loader in the server-rendered HTML. The overlay self-guards on
+  // `cmsPreview=1`; injecting it from useEffect made the preview race with
+  // iframe hydration and silently skipped the editor on production.
+  return <script src="/cms-overlay.js" defer />;
 }
