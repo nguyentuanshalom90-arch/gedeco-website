@@ -38,7 +38,7 @@ export function LoginForm() {
       <div className={styles.authStack}>
         <div className={styles.brandLogoOutside}>
           <a className={styles.brandLogoLink} href="https://vimigo.vn/" target="_blank" rel="noopener noreferrer" aria-label="Mở website Vimigo.vn trong tab mới">
-            <Image className={styles.brandLogo} src="/vimigo-admin-logo.webp" alt="Vimigo.vn" width={346} height={248} unoptimized />
+            <Image className={styles.brandLogo} src="/assets/vimigo-admin-logo.webp" alt="Vimigo.vn" width={346} height={248} unoptimized />
           </a>
         </div>
         <form className={styles.authCard} onSubmit={submit} aria-busy={busy}>

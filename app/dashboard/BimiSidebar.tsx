@@ -73,13 +73,13 @@ export function BimiSidebar({
         >
           <img
             className="logo-image"
-            src="/bimi-panel/dashboard-logo.optimized.webp"
+            src="/assets/vimigo-admin-logo.webp"
             alt="Vimigo.vn"
             width={616}
             height={154}
             onError={(event) => {
               event.currentTarget.onerror = null;
-              event.currentTarget.src = "/vimigo-admin-logo.webp";
+              event.currentTarget.src = "/assets/logo-new.optimized.webp";
             }}
           />
         </a>
@@ -142,6 +142,8 @@ export function BimiSidebar({
         <Link
           className="btn btn-secondary brand-card-site-link"
           href="/"
+          target="_blank"
+          rel="noopener noreferrer"
           aria-label="Xem website"
         >
           <Icon name="external" size={14} />

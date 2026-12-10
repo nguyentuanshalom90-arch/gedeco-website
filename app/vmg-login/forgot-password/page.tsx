@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
           >
             <Image
               className={styles.brandLogo}
-              src="/vimigo-admin-logo.webp"
+              src="/assets/vimigo-admin-logo.webp"
               alt="Vimigo.vn"
               width={346}
               height={248}
