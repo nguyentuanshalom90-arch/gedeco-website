@@ -3,6 +3,7 @@ import { requireDashboardSession } from "@/lib/dashboard/auth";
 import { cmsAutoFieldKey } from "@/lib/dashboard/cms-auto";
 import { validateManagedMediaUrl } from "@/lib/dashboard/media-url";
 import { discoveredPageKey, sharedContentPageKey } from "@/lib/dashboard/cms-scope";
+import { syncSiteContentTranslation } from "@/lib/translation-service";
 
 export async function POST(request: Request) {
   try {
@@ -40,6 +41,8 @@ export async function POST(request: Request) {
         update: { autoSelector: selector, autoSourceValue: value },
         create: { kind: "DYNAMIC", pageKey: targetPageKey, sectionKey: "__auto", fieldKey, label: `Tự nhận diện: ${value.slice(0, 80)}`, value, autoSelector: selector, autoSourceValue: value, contentType: imageUrl ? "IMAGE" : "TEXT", imageUrl: imageUrl || "", altText: item.altText || "", textStyle: null, sortOrder: 9000 },
       });
+      const pageData = await prisma.siteContentPage.findUnique({ where: { pageKey: targetPageKey }, select: { h1: true, metaTitle: true, metaDescription: true } });
+      await syncSiteContentTranslation({ id: result.id, label: result.label, value: result.value, altText: result.altText || "", imageCaption: result.imageCaption || "", h1: pageData?.h1 || "", metaTitle: pageData?.metaTitle || "", metaDescription: pageData?.metaDescription || "", updatedAt: result.updatedAt });
       if (result.createdAt.getTime() === result.updatedAt.getTime()) created += 1;
     }
     return Response.json({ ok: true, created });

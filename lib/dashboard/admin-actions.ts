@@ -320,6 +320,20 @@ export async function requestPasswordReset(
       resetToken,
     });
 
+    if (!sendResult.ok) {
+      // Do not leave a usable reset token behind when the delivery provider
+      // rejects the message. The user must be able to request a fresh token
+      // after SMTP configuration is repaired.
+      await prisma.adminUser.update({
+        where: { id: user.id },
+        data: { resetToken: null, resetTokenExpiry: null },
+      });
+      return {
+        ok: false,
+        message: "Không thể gửi email đặt lại mật khẩu lúc này. Vui lòng thử lại sau hoặc liên hệ quản trị viên.",
+      };
+    }
+
     return {
       ok: true,
       message: "Liên kết đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Spam).",

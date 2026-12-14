@@ -132,6 +132,16 @@ function getProviderConfig(): TranslationProviderConfig {
 
 async function translateText(text: string, config: TranslationProviderConfig) {
   if (!text.trim()) return text;
+  const translateWithMyMemory = async () => {
+    const url = new URL("https://api.mymemory.translated.net/get");
+    url.searchParams.set("q", text);
+    url.searchParams.set("langpair", "vi|en");
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const payload = await response.json().catch(() => ({})) as { responseData?: { translatedText?: string } };
+    const translated = payload.responseData?.translatedText?.trim();
+    if (!response.ok || !translated) throw new Error(`MyMemory Translation trả về ${response.status}.`);
+    return preserveSourceCase(text, translated);
+  };
   if (config.provider === "google-gtx") {
     const url = new URL(config.baseUrl);
     url.searchParams.set("client", "gtx");
@@ -156,7 +166,10 @@ async function translateText(text: string, config: TranslationProviderConfig) {
         if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 3) throw new Error(lastError);
       } catch (error) {
         lastError = error instanceof Error ? error.message : "Google Translation gặp lỗi mạng.";
-        if (attempt === 3) throw new Error(lastError);
+        if (attempt === 3) {
+          try { return await translateWithMyMemory(); } catch {}
+          throw new Error(lastError);
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
     }
@@ -315,6 +328,7 @@ async function saveFailure(entityType: TranslationEntityType, entityId: string, 
 async function syncSimpleContentTranslation(entityType: "SITE_CONTENT" | "SITE_CHROME", source: SimpleContentSource, options?: { force?: boolean }) {
   const sourceHash = hashSource({ label: source.label, value: source.value, altText: source.altText || "", imageCaption: source.imageCaption || "", h1: source.h1 || "", metaTitle: source.metaTitle || "", metaDescription: source.metaDescription || "" });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType, entityId: source.id, locale: "en" } } });
+  if (current?.manualOverride && !options?.force) return current;
   const currentPayload = current?.payload && typeof current.payload === "object" ? current.payload as Record<string, unknown> : {};
   const sourceValueHasMarkup = /<(?:span|strong|em|u|br|i|b|div)\b/i.test(source.value);
   const translatedValue = typeof currentPayload.value === "string" ? currentPayload.value : "";
@@ -356,6 +370,7 @@ export async function syncProductTranslation(source: ProductSource, options?: { 
   const force = Boolean(options?.force);
   const sourceHash = hashSource({ title: source.title, description: source.description, summaryHtml: source.summaryHtml, contentHtml: source.contentHtml, priceText: source.priceText, stockText: source.stockText, imageAlt: source.imageAlt, imageCaption: source.imageCaption, shipperImageAlt: source.shipperImageAlt, shipperImageCaption: source.shipperImageCaption, ogImageAlt: source.ogImageAlt, metaTitle: source.metaTitle, metaDescription: source.metaDescription, gallery: source.gallery.map((item) => ({ id: item.id, altText: item.altText, caption: item.caption })), categoryName: source.categoryName, categoryNameEn: source.categoryNameEn });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "PRODUCT", entityId: source.id, locale: "en" } } });
+  if (current?.manualOverride && !options?.force) return current;
   const currentPayload = current?.payload && typeof current.payload === "object" ? current.payload as Record<string, unknown> : {};
   const hasSummaryTranslation = !source.summaryHtml.trim() || (typeof currentPayload.summaryHtml === "string" && currentPayload.summaryHtml.trim().length > 0);
   const hasContentTranslation = !source.contentHtml.trim() || (typeof currentPayload.contentHtml === "string" && currentPayload.contentHtml.trim().length > 0);
@@ -376,6 +391,7 @@ export async function syncArticleTranslation(source: ArticleSource, options?: { 
   const force = Boolean(options?.force);
   const sourceHash = hashSource({ title: source.title, category: source.category, excerpt: source.excerpt, content: source.content, imageAlt: source.imageAlt, imageCaption: source.imageCaption, ogImageAlt: source.ogImageAlt, tags: source.tags, metaTitle: source.metaTitle, metaDescription: source.metaDescription, focusKeyword: source.focusKeyword });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "NEWS_ARTICLE", entityId: source.id, locale: "en" } } });
+  if (current?.manualOverride && !options?.force) return current;
   if (!force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
   try {
     const translated = await translateArticle(source);
@@ -393,6 +409,7 @@ export async function syncProjectTranslation(source: ProjectSource, options?: { 
   const force = Boolean(options?.force);
   const sourceHash = hashSource({ title: source.title, excerpt: source.excerpt, content: source.content, imageAlt: source.imageAlt, imageCaption: source.imageCaption, metaTitle: source.metaTitle, metaDescription: source.metaDescription });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "PROJECT", entityId: source.id, locale: "en" } } });
+  if (current?.manualOverride && !options?.force) return current;
   if (!force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
   try {
     const config = getProviderConfig();
@@ -436,10 +453,11 @@ export async function translateSitePage(source: SitePageSource) {
   return { provider: config.provider, payload: { title, excerpt, metaTitle, metaDescription, sections: sections as Prisma.InputJsonValue }, slug: source.slug };
 }
 
-export async function syncSitePageTranslation(source: SitePageSource) {
+export async function syncSitePageTranslation(source: SitePageSource, options?: { force?: boolean }) {
   const sourceHash = hashSource({ slug: source.slug, title: source.title, excerpt: source.excerpt, sections: source.sections, metaTitle: source.metaTitle, metaDescription: source.metaDescription });
   const current = await prisma.translationEntry.findUnique({ where: { entityType_entityId_locale: { entityType: "SITE_PAGE", entityId: source.id, locale: "en" } } });
-  if (current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
+  if (current?.manualOverride && !options?.force) return current;
+  if (!options?.force && current?.sourceHash === sourceHash && current.status === "TRANSLATED") return current;
   try {
     const translated = await translateSitePage(source);
     return prisma.translationEntry.upsert({

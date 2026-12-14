@@ -1160,6 +1160,15 @@ main .quick-contact-grid>a>span:not(.chat-badge) span { font-size:16px!important
   --site-hero-height-mobile: 220px;
 }
 
+/* Card thumbnails stay square while preserving the original source asset. */
+body .news-card figure img,
+body .inner-news-card figure img {
+  width: 100%;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
 .inner-hero,
 .article-hero {
   min-height: var(--site-hero-height);
