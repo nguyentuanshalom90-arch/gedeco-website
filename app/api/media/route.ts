@@ -114,8 +114,13 @@ export async function POST(request: Request) {
 
   const input = Buffer.from(await file.arrayBuffer());
   let metadata: Metadata;
+  let sharp: typeof import("sharp").default;
   try {
-    const { default: sharp } = await import("sharp");
+    ({ default: sharp } = await import("sharp"));
+  } catch {
+    return Response.json({ error: "Máy chủ chưa sẵn sàng xử lý ảnh. Vui lòng báo quản trị viên kiểm tra image runtime." }, { status: 503 });
+  }
+  try {
     metadata = await sharp(input).metadata();
   } catch {
     return Response.json({ error: "File không phải ảnh hợp lệ." }, { status: 422 });
@@ -133,7 +138,6 @@ export async function POST(request: Request) {
   try {
     await writeFile(containedMediaPath(originalTmp), input, { flag: "wx" });
     await rename(containedMediaPath(originalTmp), containedMediaPath(originalFile));
-    const { default: sharp } = await import("sharp");
     const optimized = await sharp(input).rotate().resize({ width: 2000, withoutEnlargement: true }).webp({ quality: 82, alphaQuality: 90 }).toBuffer({ resolveWithObject: true });
     if (!optimized.data.length || !optimized.info.width || !optimized.info.height) throw new Error("Ảnh WebP tối ưu không hợp lệ.");
     await writeFile(containedMediaPath(optimizedTmp), optimized.data, { flag: "wx" });

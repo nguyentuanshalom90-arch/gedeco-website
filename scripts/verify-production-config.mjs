@@ -44,6 +44,13 @@ if (sessionSecret && sessionSecret.length < 32) failures.push("DASHBOARD_SESSION
 required("DASHBOARD_USERNAME");
 required("DASHBOARD_PASSWORD");
 
+try {
+  const { default: sharp } = await import("sharp");
+  if (!sharp?.versions?.vips) failures.push("Sharp runtime không load được libvips cho production.");
+} catch {
+  failures.push("Sharp runtime production bị thiếu hoặc không tương thích với hệ điều hành.");
+}
+
 if (failures.length) {
   console.error(`PRODUCTION_CONFIG_FAIL\n- ${failures.join("\n- ")}`);
   process.exit(1);

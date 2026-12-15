@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   devIndicators: false,
   output: 'standalone',
+  serverExternalPackages: ['sharp'],
   async redirects() {
     return [
       { source: '/en/gioi-thieu', destination: '/en/about', permanent: true },
