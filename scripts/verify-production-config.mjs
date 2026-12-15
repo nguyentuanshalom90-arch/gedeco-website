@@ -35,7 +35,8 @@ if (mediaRoot) {
 }
 
 const databaseUrl = required("DATABASE_URL");
-if (/\b(localhost|127\.0\.0\.1|::1)\b/i.test(databaseUrl)) {
+const loopbackProductionDbAllowed = process.env.ALLOW_LOOPBACK_PRODUCTION_DB === "true";
+if (/\b(localhost|127\.0\.0\.1|::1)\b/i.test(databaseUrl) && !loopbackProductionDbAllowed) {
   failures.push("DATABASE_URL production không được trỏ tới database local.");
 }
 
