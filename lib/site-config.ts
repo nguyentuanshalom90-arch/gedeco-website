@@ -27,6 +27,7 @@ function resolveOfficialUrl() {
 
 export const siteConfig = {
   brand: "GEDECO",
+  bingSiteVerification: "FF9A0C7F4E5FD1BAB9204EBD46D762BD",
   officialUrl: resolveOfficialUrl(),
   defaultTitle: "GEDECO | Thương mại và xuất khẩu",
   defaultDescription: "GEDECO phát triển nguồn hàng Việt Nam và kết nối sản phẩm chất lượng với khách hàng, đối tác trong nước và quốc tế.",

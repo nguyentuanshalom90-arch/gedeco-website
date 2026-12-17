@@ -40,7 +40,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ["/giao-hang-va-thanh-toan", "/en/shipping-and-payment"], ["/doi-tra-va-bao-hanh", "/en/returns-and-warranty"],
   ].flatMap(([vi, en], index) => [vi, en].map((path) => ({
     url: absoluteUrl(path),
-    lastModified: new Date(),
     changeFrequency: index === 0 ? ("weekly" as const) : ("monthly" as const),
     priority: index === 0 ? 1 : ["/tin-tuc", "/en/news", "/san-pham", "/en/products"].includes(path) ? 0.9 : 0.8,
     alternates: { languages: { vi: absoluteUrl(vi), en: absoluteUrl(en), "x-default": absoluteUrl(vi) } },
